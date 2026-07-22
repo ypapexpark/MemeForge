@@ -219,6 +219,35 @@ async def upload(
     }
 
 
+class AnalyzeBody(BaseModel):
+    video_file: str
+    max_samples: Optional[int] = Field(default=24, ge=8, le=48)
+
+
+@router.post("/analyze/video")
+async def analyze_video(
+    body: AnalyzeBody,
+    settings: Settings = Depends(require_access),
+) -> Dict[str, Any]:
+    """Estimate concurrent faces to guide multi-person photo slots."""
+    from app.workers.video_analyze import analyze_video as run_analyze
+
+    resolve_under(settings.uploads_path, body.video_file)
+    try:
+        # CPU-bound; run in thread so event loop stays responsive
+        import asyncio
+
+        result = await asyncio.to_thread(
+            run_analyze,
+            body.model_dump(),
+            settings,
+            None,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return result
+
+
 @router.post("/jobs")
 async def create_job(
     body: JobCreateBody,

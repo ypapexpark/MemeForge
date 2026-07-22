@@ -230,6 +230,11 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
     max_faces_in_frame = 0
     idx = 0
     written = 0
+    tracker = None
+    if target_mode == "slots" and len(source_faces) >= 1:
+        from app.workers.face_track import FaceTracker
+
+        tracker = FaceTracker(n_identities=len(source_faces))
 
     try:
         while idx < max_frames:
@@ -240,30 +245,55 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
                 idx += 1
                 continue
 
-            faces = analyzer.get(frame)
-            targets = _select_targets(faces, target_mode, max_faces=max_faces)
-            if targets:
-                miss = 0
-                faces_hit += 1
-                max_faces_in_frame = max(max_faces_in_frame, len(targets))
-                # slots: left→right face i uses identity photo i
-                # all: every face uses identity 0
-                # largest: single biggest face uses identity 0
-                for ti, target in enumerate(targets):
-                    if target_mode == "slots":
-                        if ti >= len(source_faces):
-                            break  # extra people keep original face
-                        src = source_faces[ti]
-                    else:
-                        src = source_faces[0]
+            faces = analyzer.get(frame) or []
+            if target_mode == "slots" and tracker is not None:
+                bboxes = [tuple(map(float, f.bbox)) for f in faces]
+                # limit new detections by area for noise
+                if len(bboxes) > max_faces:
+                    faces_sorted = sorted(faces, key=_face_area, reverse=True)[:max_faces]
+                    bboxes = [tuple(map(float, f.bbox)) for f in faces_sorted]
+                    face_by_box = {tuple(map(float, f.bbox)): f for f in faces_sorted}
+                else:
+                    face_by_box = {tuple(map(float, f.bbox)): f for f in faces}
+
+                assignments = tracker.update(bboxes)
+                max_faces_in_frame = max(max_faces_in_frame, len(assignments))
+                if assignments:
+                    miss = 0
+                    faces_hit += 1
+                else:
+                    miss += 1
+                for bbox, ident in assignments:
+                    if ident < 0 or ident >= len(source_faces):
+                        continue
+                    # find best matching face object for swapper (needs landmark face)
+                    target = face_by_box.get(tuple(bbox))
+                    if target is None and faces:
+                        # nearest center
+                        tcx = (bbox[0] + bbox[2]) * 0.5
+                        target = min(faces, key=lambda f: abs(_face_center_x(f) - tcx))
+                    if target is None:
+                        continue
                     try:
-                        frame = swapper.get(frame, target, src, paste_back=True)
+                        frame = swapper.get(frame, target, source_faces[ident], paste_back=True)
                         swaps_total += 1
                     except Exception:
                         pass
             else:
-                miss += 1
-                # No stale re-paste — skip frame faces when detection fails.
+                targets = _select_targets(faces, target_mode, max_faces=max_faces)
+                if targets:
+                    miss = 0
+                    faces_hit += 1
+                    max_faces_in_frame = max(max_faces_in_frame, len(targets))
+                    for ti, target in enumerate(targets):
+                        src = source_faces[0]
+                        try:
+                            frame = swapper.get(frame, target, src, paste_back=True)
+                            swaps_total += 1
+                        except Exception:
+                            pass
+                else:
+                    miss += 1
 
             if scale != 1.0:
                 frame = cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)

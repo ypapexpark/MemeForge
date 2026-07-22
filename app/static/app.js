@@ -576,6 +576,15 @@
     });
   }
 
+  function setPersonCount(n) {
+    n = Math.max(1, Math.min(4, parseInt(n, 10) || 1));
+    document.querySelectorAll('input[name="fsPersonCount"]').forEach((r) => {
+      r.checked = parseInt(r.value, 10) === n;
+      r.closest(".pc-chip")?.classList.toggle("active", r.checked);
+    });
+    renderFaceSlots();
+  }
+
   function bindPersonCountUI() {
     const syncChips = () => {
       document.querySelectorAll('input[name="fsPersonCount"]').forEach((r) => {
@@ -592,6 +601,49 @@
     });
     $("fsSameFaceAll")?.addEventListener("change", () => renderFaceSlots());
     syncChips();
+
+    // Enable analyze when video chosen
+    const vInput = $("fsVideo");
+    const aBtn = $("fsAnalyzeBtn");
+    if (vInput && aBtn) {
+      const syncBtn = () => {
+        aBtn.disabled = !vInput.files?.[0];
+      };
+      vInput.addEventListener("change", syncBtn);
+      syncBtn();
+    }
+
+    $("fsAnalyzeBtn")?.addEventListener("click", () =>
+      withBusy($("fsAnalyzeBtn"), async () => {
+        const file = $("fsVideo")?.files?.[0];
+        if (!file) throw new Error("먼저 영상을 올려 주세요");
+        const st = $("fsAnalyzeStatus");
+        if (st) {
+          st.textContent = "영상 업로드 후 얼굴 수 분석 중… (수십 초 걸릴 수 있어요)";
+          st.className = "msg";
+        }
+        setProgress(0.05, "영상 분석 중…");
+        const up = await uploadFile(file);
+        const result = await api("/api/analyze/video", {
+          method: "POST",
+          json: { video_file: up.file, max_samples: 24 },
+        });
+        const suggested = result.suggested_person_count || 1;
+        setPersonCount(suggested);
+        if (st) {
+          st.innerHTML =
+            (result.guide_html || `추천 인원 ${suggested}명`) +
+            (result.max_concurrent_faces != null
+              ? ` <span class="mono">(최대 동시 ${result.max_concurrent_faces}명 · 샘플 ${result.samples}장)</span>`
+              : "");
+          st.className = "msg ok";
+        }
+        const guide = $("fsPersonGuide");
+        if (guide && result.guide_html) guide.innerHTML = result.guide_html;
+        setProgress(1, `분석 완료 · 인원 ${suggested}명 추천`);
+        $("jobMsg").className = "msg ok";
+      })
+    );
   }
 
   function collectFaceFiles() {

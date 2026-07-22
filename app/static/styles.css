@@ -315,6 +315,8 @@ input:focus, textarea:focus, select:focus {
 .face-slot-title { font-weight: 700; font-size: .9rem; }
 .face-slot-pos { font-size: .75rem; color: var(--accent2); }
 .face-slot .drop { min-height: 76px; }
+#fsAnalyzeBtn:disabled { opacity: .45; }
+.msg .mono { font-size: .72rem; color: var(--muted); }
 
 .advanced {
   margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line);
