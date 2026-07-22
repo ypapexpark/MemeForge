@@ -458,6 +458,41 @@
     return getSelectedPlatform("fsPlatform");
   }
 
+  function getFaceTargetMode() {
+    const el = document.querySelector('input[name="fsTargetMode"]:checked');
+    return el?.value || "largest";
+  }
+
+  function bindFaceTargetCards() {
+    const hint = $("fsTargetHint");
+    const hints = {
+      largest:
+        "<strong>주인공만</strong> — 20초 영상에서 1명→2명→3명이 나와도, 매 프레임 " +
+        "<strong>가장 크게 보이는 얼굴 1명</strong>만 바꾼 사진으로 교체합니다. " +
+        "초별로 영상을 자를 필요 없습니다. 옆 사람은 그대로 둡니다.",
+      all:
+        "<strong>화면에 나온 전원</strong> — 같은 장면에 여러 명이 있으면 " +
+        "<strong>모두 같은 얼굴 사진</strong>으로 바꿉니다. " +
+        "사람마다 다른 얼굴을 쓰려면 아직 장면을 나눠 여러 번 작업해야 합니다.",
+    };
+    const sync = () => {
+      const mode = getFaceTargetMode();
+      document.querySelectorAll('input[name="fsTargetMode"]').forEach((r) => {
+        const card = r.closest(".q-card");
+        if (card) card.classList.toggle("active", r.checked);
+      });
+      if (hint) hint.innerHTML = hints[mode] || hints.largest;
+    };
+    document.querySelectorAll('input[name="fsTargetMode"]').forEach((r) => {
+      r.addEventListener("change", sync);
+      r.closest(".q-card")?.addEventListener("click", () => {
+        r.checked = true;
+        sync();
+      });
+    });
+    sync();
+  }
+
   function getComposePlatform() {
     return getSelectedPlatform("cPlatform");
   }
@@ -537,9 +572,17 @@
       const video_file = (await uploadFile($("fsVideo").files[0])).file;
       const face_file = (await uploadFile($("fsFace").files[0])).file;
       const quality = getSelectedQuality();
+      const face_target_mode = getFaceTargetMode();
       const job = await api("/api/jobs", {
         method: "POST",
-        json: { job_type: "face_swap", video_file, face_file, quality },
+        json: {
+          job_type: "face_swap",
+          video_file,
+          face_file,
+          quality,
+          face_target_mode,
+          max_faces: 6,
+        },
       });
       await pollJob(job.id);
     })
@@ -623,6 +666,7 @@
       /* use fallback */
     }
     mountPlatformPickers();
+    bindFaceTargetCards();
 
     // Free open service: no token, open studio immediately
     if (pub && (pub.is_open_free || pub.needs_token === false)) {

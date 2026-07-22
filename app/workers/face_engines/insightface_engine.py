@@ -74,10 +74,36 @@ def _get_swapper(settings: Settings, progress: ProgressCb):
     return swapper
 
 
+def _face_area(face) -> float:
+    return float((face.bbox[2] - face.bbox[0]) * (face.bbox[3] - face.bbox[1]))
+
+
 def _largest_face(faces):
     if not faces:
         return None
-    return max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+    return max(faces, key=_face_area)
+
+
+def _select_targets(faces, mode: str, max_faces: int = 6):
+    """
+    face_target_mode:
+      - largest: only the biggest face in the frame (default)
+      - all: every detected face, same identity photo (up to max_faces)
+    """
+    if not faces:
+        return []
+    mode = (mode or "largest").lower()
+    ordered = sorted(faces, key=_face_area, reverse=True)
+    if mode == "all":
+        return ordered[: max(1, max_faces)]
+    return [ordered[0]]
+
+
+def _normalize_target_mode(raw: Optional[str]) -> str:
+    m = (raw or "largest").strip().lower()
+    if m in {"all", "everyone", "all_faces", "multi"}:
+        return "all"
+    return "largest"
 
 
 def _load_source_face(analyzer, face_path: Path):
@@ -97,6 +123,9 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
     progress(0.02, "Studio engine · loading face models…")
     video_name = request.get("video_file")
     face_name = request.get("face_file")
+    target_mode = _normalize_target_mode(request.get("face_target_mode"))
+    max_faces = int(request.get("max_faces") or 6)
+    max_faces = max(1, min(max_faces, 8))
     if not video_name or not face_name:
         raise ValueError("video_file and face_file are required for face_swap")
 
@@ -145,9 +174,10 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         cap.release()
         raise RuntimeError("Failed to open video writer.")
 
-    last_face = None
     miss = 0
-    faces_hit = 0
+    faces_hit = 0  # frames where at least one face was swapped
+    swaps_total = 0  # total face swap operations
+    max_faces_in_frame = 0
     idx = 0
     written = 0
 
@@ -161,22 +191,22 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
                 continue
 
             faces = analyzer.get(frame)
-            target = _largest_face(faces)
-            if target is not None:
-                last_face = target
+            targets = _select_targets(faces, target_mode, max_faces=max_faces)
+            if targets:
                 miss = 0
                 faces_hit += 1
-                try:
-                    # Always swap with the face detected on *this* frame for alignment.
-                    frame = swapper.get(frame, target, source_face, paste_back=True)
-                except Exception:
-                    # keep original frame on rare swap failures
-                    pass
+                max_faces_in_frame = max(max_faces_in_frame, len(targets))
+                # Swap each selected face with the same identity photo.
+                # When target_mode=all and 3 people appear, all three become that photo.
+                for target in targets:
+                    try:
+                        frame = swapper.get(frame, target, source_face, paste_back=True)
+                        swaps_total += 1
+                    except Exception:
+                        pass
             else:
                 miss += 1
-                if miss > 15:
-                    last_face = None
-                # Do not re-paste with a stale face object (causes warping / ghosting).
+                # No stale re-paste — skip frame faces when detection fails.
 
             if scale != 1.0:
                 frame = cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)
@@ -186,9 +216,10 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
             idx += 1
             if written % 8 == 0:
                 denom = min(total, max_frames) if total > 0 else max_frames
+                mode_ko = "전원" if target_mode == "all" else "주인공만"
                 progress(
                     0.15 + 0.7 * min(1.0, idx / max(denom, 1)),
-                    f"얼굴 입히기… {idx} · {export['title']} 출력 준비",
+                    f"얼굴 입히기({mode_ko})… {idx} · {export['title']}",
                 )
     finally:
         cap.release()
@@ -230,6 +261,9 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         "output_label": f"{export['title']} · {label_res}",
         "platform": platform,
         "face_hit_rate": round(faces_hit / max(written, 1), 3),
+        "face_target_mode": target_mode,
+        "swaps_total": swaps_total,
+        "max_faces_in_one_frame": max_faces_in_frame,
         "engine": "insightface_inswapper",
         "quality_tier": platform,
         "quality": platform,

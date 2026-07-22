@@ -69,7 +69,7 @@
         <!-- Identity -->
         <div class="flow active" id="flow-identity">
           <h2>얼굴 바꾸기</h2>
-          <p class="lead">영상 하나 + 얼굴 사진 하나 → 결과 영상</p>
+          <p class="lead">영상 + 얼굴 사진 1장 → SNS 규격 결과. 한 장으로 여러 명도 가능합니다.</p>
 
           <div class="steps">
             <div class="step">
@@ -81,7 +81,7 @@
               </label>
             </div>
             <div class="step">
-              <span class="step-label">② 입힐 얼굴 사진</span>
+              <span class="step-label">② 입힐 얼굴 사진 (지금은 1장)</span>
               <label class="drop" data-input="fsFace">
                 <input type="file" id="fsFace" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
                 <span class="drop-title">얼굴 사진 올리기</span>
@@ -89,7 +89,37 @@
               </label>
             </div>
             <div class="step">
-              <span class="step-label">③ 올릴 플랫폼 (이 규격으로만 저장)</span>
+              <span class="step-label">③ 영상 속 누구 얼굴을 바꿀까?</span>
+              <div class="quality-grid" role="radiogroup" aria-label="대상 얼굴">
+                <label class="q-card active" id="fsTargetLargestCard">
+                  <input type="radio" name="fsTargetMode" value="largest" checked />
+                  <span class="q-badge">기본</span>
+                  <span class="q-title">주인공만 (가장 큰 얼굴)</span>
+                  <span class="q-res">프레임마다 <strong>제일 크게 보이는 1명</strong>만 교체</span>
+                  <ul class="q-list">
+                    <li>1명 → 2명 → 3명이 나와도, 항상 “가장 큰 얼굴”만 바뀜</li>
+                    <li>옆에 선 사람은 원본 얼굴 유지</li>
+                    <li>초 단위로 영상을 자를 필요 없음 (한 번에 처리)</li>
+                  </ul>
+                </label>
+                <label class="q-card" id="fsTargetAllCard">
+                  <input type="radio" name="fsTargetMode" value="all" />
+                  <span class="q-title">화면에 나온 전원</span>
+                  <span class="q-res">감지된 얼굴 <strong>모두 같은 사진</strong>으로 교체</span>
+                  <ul class="q-list">
+                    <li>세 명이 같이 나오면 세 명 모두 올린 사진 얼굴로</li>
+                    <li>사진이 1장이라 사람마다 다른 얼굴은 아직 불가</li>
+                    <li>최대 8명/프레임 · 처리 시간이 더 걸릴 수 있음</li>
+                  </ul>
+                </label>
+              </div>
+              <p id="fsTargetHint" class="quality-hint">
+                <strong>주인공만</strong>: 20초 동안 인원 수가 바뀌어도, 매 순간 화면에서 가장 큰 얼굴만 바꿉니다.
+                초별로 잘라 올릴 필요 없습니다.
+              </p>
+            </div>
+            <div class="step">
+              <span class="step-label">④ 올릴 플랫폼 (이 규격으로만 저장)</span>
               <div class="quality-grid" id="fsPlatformGrid" role="radiogroup" aria-label="업로드 플랫폼"></div>
               <p id="fsQualityHint" class="quality-hint"></p>
             </div>
@@ -97,8 +127,9 @@
 
           <button id="runFaceSwap" class="btn primary big" type="button">얼굴 입히기 시작</button>
           <p class="tip">
-            결과는 선택한 SNS 업로드 규격으로 맞춰집니다 (가운데 크롭 · Full HD).
-            얼굴 사진은 정면·밝게, 가능하면 세로 원본 영상을 쓰세요. 동의된 얼굴만 사용하세요.
+            <strong>사람마다 다른 얼굴</strong>이 필요하면 지금은 장면을 나눠 여러 번 돌리거나,
+            다음에 추가할 「얼굴 여러 장 매칭」 기능을 기다려 주세요.
+            얼굴 사진은 정면·밝게, 동의된 얼굴만 사용하세요.
           </p>
         </div>
 

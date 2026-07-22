@@ -7,7 +7,7 @@ Quality tier: draft (not studio). Kept for offline zero-model boots.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from uuid import uuid4
 
 import cv2
@@ -28,14 +28,21 @@ def _load_cascade() -> cv2.CascadeClassifier:
     return cascade
 
 
+def _detect_faces(
+    gray: np.ndarray, cascade: cv2.CascadeClassifier
+) -> List[Tuple[int, int, int, int]]:
+    faces = cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(48, 48))
+    if len(faces) == 0:
+        return []
+    ordered = sorted(faces, key=lambda f: f[2] * f[3], reverse=True)
+    return [(int(x), int(y), int(w), int(h)) for x, y, w, h in ordered]
+
+
 def _detect_largest_face(
     gray: np.ndarray, cascade: cv2.CascadeClassifier
 ) -> Optional[Tuple[int, int, int, int]]:
-    faces = cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(48, 48))
-    if len(faces) == 0:
-        return None
-    x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
-    return int(x), int(y), int(w), int(h)
+    faces = _detect_faces(gray, cascade)
+    return faces[0] if faces else None
 
 
 def _prepare_face(face_bgr: np.ndarray, size: Tuple[int, int]) -> Tuple[np.ndarray, np.ndarray]:
@@ -118,6 +125,12 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
     progress(0.03, "Draft engine · loading detectors…")
     video_name = request.get("video_file")
     face_name = request.get("face_file")
+    target_mode = (request.get("face_target_mode") or "largest").strip().lower()
+    if target_mode in {"all", "everyone", "all_faces", "multi"}:
+        target_mode = "all"
+    else:
+        target_mode = "largest"
+    max_faces = max(1, min(int(request.get("max_faces") or 6), 8))
     if not video_name or not face_name:
         raise ValueError("video_file and face_file are required for face_swap")
 
@@ -147,9 +160,9 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         cap.release()
         raise RuntimeError("Failed to open video writer.")
 
-    last_box: Optional[Tuple[int, int, int, int]] = None
     miss = 0
     faces_hit = 0
+    swaps_total = 0
     idx = 0
     try:
         while idx < max_frames:
@@ -157,15 +170,19 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
             if not ok:
                 break
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            box = _detect_largest_face(gray, cascade)
-            if box is not None:
-                last_box, miss, faces_hit = box, 0, faces_hit + 1
+            boxes = _detect_faces(gray, cascade)
+            if target_mode != "all":
+                boxes = boxes[:1]
+            else:
+                boxes = boxes[:max_faces]
+            if boxes:
+                miss = 0
+                faces_hit += 1
+                for box in boxes:
+                    frame = _blend_face(frame, face_crop, box)
+                    swaps_total += 1
             else:
                 miss += 1
-                if miss > 12:
-                    last_box = None
-            if last_box is not None:
-                frame = _blend_face(frame, face_crop, last_box)
             writer.write(frame)
             idx += 1
             if idx % 12 == 0:
@@ -202,6 +219,8 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         "output_url": f"/api/files/outputs/{out_name}",
         "frames": idx,
         "face_hit_rate": round(faces_hit / max(idx, 1), 3),
+        "face_target_mode": target_mode,
+        "swaps_total": swaps_total,
         "engine": "opencv_draft",
         "quality_tier": "draft",
         "quality_note": "Draft engine. For photoreal identity transfer use InsightFace studio engine.",

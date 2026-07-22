@@ -40,6 +40,13 @@ class JobCreateBody(BaseModel):
         default="instagram",
         pattern="^(instagram|tiktok|youtube_shorts|youtube|studio|balanced|draft)$",
     )
+    # Face swap: which faces in the video get the identity photo
+    # largest = only biggest face per frame | all = every face (same photo)
+    face_target_mode: Optional[str] = Field(
+        default="largest",
+        pattern="^(largest|all|everyone|all_faces|multi)$",
+    )
+    max_faces: Optional[int] = Field(default=6, ge=1, le=8)
 
 
 @router.get("/health")
