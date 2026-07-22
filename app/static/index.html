@@ -3,229 +3,230 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MemeForge · Mac Web Studio</title>
+  <title>MemeForge</title>
   <link rel="stylesheet" href="/static/styles.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
 </head>
 <body>
-  <div class="bg-glow"></div>
-  <header class="top">
+  <div class="bg"></div>
+
+  <!-- Top bar: brand only + tiny status -->
+  <header class="bar">
     <div class="brand">
       <div class="logo">MF</div>
       <div>
-        <h1>MemeForge</h1>
-        <p class="tag">웹 우선 · Mac 로컬 스튜디오 · 고화질 생성 · 합성 · 아이덴티티 전송</p>
+        <strong>MemeForge</strong>
+        <span class="sub">영상 · 사진 스튜디오</span>
       </div>
     </div>
-    <div class="top-meta">
-      <span id="phaseBadge" class="badge">web_local_first</span>
-      <span id="modeBadge" class="badge">personal_free</span>
-      <span id="engineBadge" class="badge muted">face engine …</span>
-      <span id="imgBadge" class="badge muted">image gen …</span>
+    <div class="bar-right">
+      <span id="statusPill" class="pill">연결 중…</span>
+      <button type="button" id="demoComposeBtn" class="linkish" disabled>샘플 체험</button>
     </div>
   </header>
 
-  <section class="hero panel">
-    <div class="hero-copy">
-      <p class="eyebrow">DEV ROADMAP · WEB FIRST</p>
-      <h2>지금은 맥북에서 바로 쓰는 웹 스튜디오</h2>
-      <p class="hero-text">
-        <strong>1단계 웹(로컬)</strong>에서 생성·합성·얼굴 아이덴티티를 검증한 뒤,
-        <strong>2단계 앱(iOS/Android)</strong>으로 API를 재사용하며 확장합니다.
-        네이티브 앱은 웹 렌더 파이프라인이 안정된 다음에 붙입니다.
-      </p>
-      <div class="hero-actions">
-        <button id="demoComposeBtn" class="btn primary" type="button" disabled>원클릭 합성 데모</button>
-        <span id="demoHint" class="help">잠금 해제 후 샘플 영상으로 compose를 바로 돌려봅니다.</span>
-      </div>
+  <!-- Hidden auth (auto-unlock on Mac; manual only if needed) -->
+  <section id="authPanel" class="auth" hidden>
+    <p id="authHelp">접속 토큰이 필요합니다.</p>
+    <div class="auth-row">
+      <input id="tokenInput" type="password" placeholder="토큰 붙여넣기" autocomplete="off" />
+      <button id="saveTokenBtn" class="btn primary" type="button">시작</button>
     </div>
-    <ol class="roadmap">
-      <li class="on"><span>WEB</span> Mac localhost 웹앱 완성 · 품질 루프</li>
-      <li><span>API</span> 안정 계약 · 크레딧 모드 설계</li>
-      <li><span>APP</span> 모바일 클라이언트가 같은 API 호출</li>
-    </ol>
+    <p id="authStatus" class="msg"></p>
   </section>
 
-  <main class="layout">
-    <section class="panel auth-panel" id="authPanel">
-      <h2>Access</h2>
-      <p class="help" id="authHelp">
-        맥 로컬에서는 자동 잠금해제를 시도합니다. 실패 시 터미널 토큰을 붙여넣으세요.
-      </p>
-      <div class="row">
-        <input id="tokenInput" type="password" placeholder="X-Access-Token" autocomplete="off" />
-        <button id="saveTokenBtn" class="btn primary">잠금 해제</button>
-      </div>
-      <p id="authStatus" class="status"></p>
+  <!-- Main studio: always 3 steps mental model -->
+  <main id="studio" class="studio" hidden>
+    <!-- Step 0: pick what to do -->
+    <section class="modes" aria-label="작업 선택">
+      <button type="button" class="mode active" data-mode="identity">
+        <span class="mode-num">1</span>
+        <span class="mode-title">얼굴 바꾸기</span>
+        <span class="mode-desc">사진 얼굴을 영상에 입히기</span>
+      </button>
+      <button type="button" class="mode" data-mode="compose">
+        <span class="mode-num">2</span>
+        <span class="mode-title">사진 합성</span>
+        <span class="mode-desc">사진·자막을 영상 위에</span>
+      </button>
+      <button type="button" class="mode" data-mode="imagegen">
+        <span class="mode-num">3</span>
+        <span class="mode-title">이미지 만들기</span>
+        <span class="mode-desc">글로 그림 생성</span>
+      </button>
     </section>
 
-    <section class="panel" id="studio" hidden>
-      <div class="tabs">
-        <button class="tab active" data-tab="identity">아이덴티티 전송</button>
-        <button class="tab" data-tab="compose">사진 + 영상 합성</button>
-        <button class="tab" data-tab="imagegen">이미지 생성</button>
-        <button class="tab" data-tab="pipeline">자연어 디렉터</button>
-      </div>
+    <div class="workspace">
+      <!-- Left: inputs -->
+      <section class="editor card">
+        <!-- Identity -->
+        <div class="flow active" id="flow-identity">
+          <h2>얼굴 바꾸기</h2>
+          <p class="lead">영상 하나 + 얼굴 사진 하나 → 결과 영상</p>
 
-      <div class="tab-panel active" id="tab-identity">
-        <div class="grid-2">
-          <div>
-            <label>원본 영상 (대상)</label>
-            <div class="drop" data-input="fsVideo" data-accept="video">
-              <input type="file" id="fsVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
-              <p>영상 드래그 앤 드롭 또는 클릭</p>
-              <span class="file-name" data-for="fsVideo">선택 안 됨</span>
+          <div class="steps">
+            <div class="step">
+              <span class="step-label">① 원본 영상</span>
+              <label class="drop" data-input="fsVideo">
+                <input type="file" id="fsVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
+                <span class="drop-title">영상 올리기</span>
+                <span class="file-name" data-for="fsVideo">아직 없음</span>
+              </label>
             </div>
-            <label>아이덴티티 사진 (입힐 얼굴)</label>
-            <div class="drop" data-input="fsFace" data-accept="image">
-              <input type="file" id="fsFace" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
-              <p>얼굴 사진 드래그 앤 드롭 또는 클릭</p>
-              <span class="file-name" data-for="fsFace">선택 안 됨</span>
+            <div class="step">
+              <span class="step-label">② 입힐 얼굴 사진</span>
+              <label class="drop" data-input="fsFace">
+                <input type="file" id="fsFace" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+                <span class="drop-title">얼굴 사진 올리기</span>
+                <span class="file-name" data-for="fsFace">아직 없음</span>
+              </label>
             </div>
-            <label>품질 티어</label>
-            <select id="fsQuality">
-              <option value="studio" selected>Studio · 최고 품질 (권장)</option>
-              <option value="balanced">Balanced · 품질/속도 균형</option>
-              <option value="draft">Draft · 빠른 프리뷰</option>
-            </select>
+            <div class="step compact">
+              <span class="step-label">③ 품질</span>
+              <select id="fsQuality">
+                <option value="studio" selected>최고 품질</option>
+                <option value="balanced">보통</option>
+                <option value="draft">빠른 미리보기</option>
+              </select>
+            </div>
           </div>
-          <div class="hint-box">
-            <h3>사실적 전송 가이드</h3>
-            <ul>
-              <li>정면·고해상·균일 조명 얼굴 사진</li>
-              <li>Studio: InsightFace + inswapper</li>
-              <li>첫 실행 시 모델 다운로드(~500MB, 1회)</li>
-              <li>본인·동의된 얼굴만 사용</li>
-            </ul>
-            <button id="runFaceSwap" class="btn primary wide">사실적 얼굴 입히기</button>
-          </div>
+
+          <button id="runFaceSwap" class="btn primary big" type="button">얼굴 입히기 시작</button>
+          <p class="tip">정면·밝은 얼굴 사진일수록 결과가 자연스럽습니다. 동의된 얼굴만 사용하세요.</p>
         </div>
-      </div>
 
-      <div class="tab-panel" id="tab-compose">
-        <div class="grid-2">
-          <div>
-            <label>원본 영상</label>
-            <div class="drop" data-input="cVideo" data-accept="video">
-              <input type="file" id="cVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
-              <p>영상 드롭 / 클릭</p>
-              <span class="file-name" data-for="cVideo">선택 안 됨</span>
+        <!-- Compose -->
+        <div class="flow" id="flow-compose">
+          <h2>사진 합성</h2>
+          <p class="lead">영상 위에 사진과 자막을 올립니다</p>
+
+          <div class="steps">
+            <div class="step">
+              <span class="step-label">① 원본 영상</span>
+              <label class="drop" data-input="cVideo">
+                <input type="file" id="cVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
+                <span class="drop-title">영상 올리기</span>
+                <span class="file-name" data-for="cVideo">아직 없음</span>
+              </label>
             </div>
-            <label>합성할 사진 / 그래픽</label>
-            <div class="drop" data-input="cImage" data-accept="image">
-              <input type="file" id="cImage" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
-              <p>사진 드롭 / 클릭</p>
-              <span class="file-name" data-for="cImage">선택 안 됨</span>
+            <div class="step">
+              <span class="step-label">② 올릴 사진 (선택)</span>
+              <label class="drop" data-input="cImage">
+                <input type="file" id="cImage" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+                <span class="drop-title">사진 올리기</span>
+                <span class="file-name" data-for="cImage">아직 없음</span>
+              </label>
             </div>
-            <label>자막 (선택)</label>
-            <input type="text" id="cSubtitle" placeholder="고화질 합성 자막" maxlength="80" />
-            <label>위치</label>
-            <select id="cPosition">
-              <option value="top_right">오른쪽 위</option>
-              <option value="top_left">왼쪽 위</option>
-              <option value="bottom_right">오른쪽 아래</option>
-              <option value="bottom_left">왼쪽 아래</option>
-              <option value="center">가운데</option>
-            </select>
-            <label>오버레이 크기 <span id="scaleVal">0.28</span></label>
-            <input type="range" id="cScale" min="0.1" max="0.7" step="0.01" value="0.28" />
+            <div class="step compact">
+              <span class="step-label">③ 자막 (선택)</span>
+              <input type="text" id="cSubtitle" placeholder="예: FINAL CUT" maxlength="80" />
+            </div>
+            <div class="step compact row-2">
+              <div>
+                <span class="step-label">위치</span>
+                <select id="cPosition">
+                  <option value="top_right">오른쪽 위</option>
+                  <option value="top_left">왼쪽 위</option>
+                  <option value="bottom_right">오른쪽 아래</option>
+                  <option value="bottom_left">왼쪽 아래</option>
+                  <option value="center">가운데</option>
+                </select>
+              </div>
+              <div>
+                <span class="step-label">크기 <span id="scaleVal">0.28</span></span>
+                <input type="range" id="cScale" min="0.1" max="0.7" step="0.01" value="0.28" />
+              </div>
+            </div>
           </div>
-          <div class="hint-box">
-            <h3>사진 + 영상 합성</h3>
-            <p class="help">웹 1단계 핵심 편집 축. FFmpeg 레이어 합성. 맥에서 바로 결과 mp4를 확인하세요.</p>
-            <button id="runCompose" class="btn primary wide">고화질 합성 시작</button>
-          </div>
+
+          <button id="runCompose" class="btn primary big" type="button">합성 시작</button>
         </div>
-      </div>
 
-      <div class="tab-panel" id="tab-imagegen">
-        <label>생성 프롬프트</label>
-        <textarea id="igPrompt" rows="4" placeholder="시네마틱 조명, 85mm, 초고해상 인물 사진, 자연스러운 피부 질감"></textarea>
-        <button id="runImageGen" class="btn primary wide">이미지 생성</button>
-        <p class="help">OPENAI_API_KEY가 있으면 실생성, 없으면 플레이스홀더. 결과는 합성 입력으로 재사용 가능.</p>
-      </div>
+        <!-- Image gen -->
+        <div class="flow" id="flow-imagegen">
+          <h2>이미지 만들기</h2>
+          <p class="lead">원하는 그림을 글로 적어 주세요</p>
 
-      <div class="tab-panel" id="tab-pipeline">
-        <div class="grid-2">
-          <div>
-            <label>원본 영상</label>
-            <div class="drop" data-input="pipeVideo" data-accept="video">
+          <div class="steps">
+            <div class="step">
+              <span class="step-label">① 설명</span>
+              <textarea id="igPrompt" rows="5" placeholder="예: 시네마틱 조명, 초고해상 인물 사진, 자연스러운 피부"></textarea>
+            </div>
+          </div>
+
+          <button id="runImageGen" class="btn primary big" type="button">이미지 생성</button>
+          <p class="tip">API 키가 없으면 미리보기용 이미지가 만들어집니다.</p>
+        </div>
+
+        <!-- Advanced: natural language — collapsed -->
+        <details class="advanced">
+          <summary>고급 · 한 줄로 여러 작업</summary>
+          <div class="flow always" id="flow-pipeline">
+            <p class="lead">예: “얼굴 바꿔주고 자막 FINAL CUT”</p>
+            <label class="drop" data-input="pipeVideo">
               <input type="file" id="pipeVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
-              <p>영상 드롭 / 클릭</p>
-              <span class="file-name" data-for="pipeVideo">선택 안 됨</span>
+              <span class="drop-title">영상 (선택)</span>
+              <span class="file-name" data-for="pipeVideo">아직 없음</span>
+            </label>
+            <div class="row-2">
+              <label class="drop" data-input="pipeFace">
+                <input type="file" id="pipeFace" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+                <span class="drop-title">얼굴 사진</span>
+                <span class="file-name" data-for="pipeFace">없음</span>
+              </label>
+              <label class="drop" data-input="pipeImage">
+                <input type="file" id="pipeImage" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+                <span class="drop-title">추가 이미지</span>
+                <span class="file-name" data-for="pipeImage">없음</span>
+              </label>
             </div>
-            <label>아이덴티티 사진 (선택)</label>
-            <div class="drop" data-input="pipeFace" data-accept="image">
-              <input type="file" id="pipeFace" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
-              <p>얼굴 사진 드롭 / 클릭</p>
-              <span class="file-name" data-for="pipeFace">선택 안 됨</span>
-            </div>
-            <label>추가 이미지 (선택)</label>
-            <div class="drop" data-input="pipeImage" data-accept="image">
-              <input type="file" id="pipeImage" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
-              <p>이미지 드롭 / 클릭</p>
-              <span class="file-name" data-for="pipeImage">선택 안 됨</span>
-            </div>
-          </div>
-          <div>
-            <label>디렉터 명령</label>
-            <textarea id="pipeCommand" rows="6" placeholder="예) 이 얼굴로 바꿔서 사실적으로 입히고, 오른쪽 위에 로고 올려. 자막: FINAL CUT"></textarea>
+            <textarea id="pipeCommand" rows="3" placeholder="명령어 입력"></textarea>
             <div class="chips">
-              <button type="button" class="chip" data-fill="얼굴을 사실적으로 바꿔줘">아이덴티티 전송</button>
-              <button type="button" class="chip" data-fill="이미지 만들어서 오른쪽 위에 합성해줘">생성+합성</button>
+              <button type="button" class="chip" data-fill="얼굴을 사실적으로 바꿔줘">얼굴 바꾸기</button>
               <button type="button" class="chip" data-fill="자막: FINAL CUT">자막</button>
             </div>
-            <button id="runPipeline" class="btn primary wide">파이프라인 실행</button>
+            <button id="runPipeline" class="btn primary" type="button">실행</button>
           </div>
-        </div>
-      </div>
+        </details>
+      </section>
 
-      <div class="job-box">
-        <div class="job-head">
-          <h3>렌더 상태</h3>
-          <span id="jobId" class="mono"></span>
-          <button id="cancelJobBtn" class="btn secondary small" type="button" hidden>취소</button>
+      <!-- Right: result always in same place -->
+      <section class="preview card">
+        <div class="preview-head">
+          <h2>결과</h2>
+          <button id="cancelJobBtn" class="btn ghost small" type="button" hidden>취소</button>
         </div>
-        <div class="progress"><div id="progressBar"></div></div>
-        <p id="jobMsg" class="status">대기 중</p>
+
+        <div class="preview-stage" id="resultBox">
+          <div id="emptyState" class="empty">
+            <p>결과가 여기 나타납니다</p>
+            <p class="muted">왼쪽에서 작업을 고르고 파일을 올린 뒤 시작하세요</p>
+          </div>
+          <video id="resultVideo" controls playsinline hidden></video>
+          <img id="resultImage" alt="결과 이미지" hidden />
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress"><div id="progressBar"></div></div>
+          <p id="jobMsg" class="msg">대기 중</p>
+          <p id="jobId" class="mono"></p>
+        </div>
+
+        <a id="downloadLink" class="btn secondary wide" download hidden>다운로드</a>
+
+        <div class="recent">
+          <h3>최근 작업</h3>
+          <div id="jobList" class="job-list"></div>
+        </div>
+
         <pre id="jobDetail" class="detail" hidden></pre>
-      </div>
-
-      <div class="result-box" id="resultBox" hidden>
-        <h3>결과 프리뷰</h3>
-        <video id="resultVideo" controls playsinline></video>
-        <img id="resultImage" alt="result" hidden />
-        <a id="downloadLink" class="btn secondary" download>다운로드</a>
-      </div>
-    </section>
-
-    <aside class="panel side">
-      <h2>Mac에서 쓰는 법</h2>
-      <ol class="secure-list">
-        <li><code>./scripts/dev.sh</code> 실행</li>
-        <li>브라우저가 http://127.0.0.1:8790 자동 오픈</li>
-        <li>로컬이면 토큰 자동 잠금해제</li>
-        <li>원클릭 합성 데모로 파이프라인 확인</li>
-        <li>내 영상/사진으로 아이덴티티·합성 테스트</li>
-      </ol>
-      <h2>보안 · 품질</h2>
-      <ul class="secure-list">
-        <li>토큰 자동 노출은 loopback only</li>
-        <li>HOST=127.0.0.1 고정 권장</li>
-        <li>업로드 magic-byte · path 차단</li>
-        <li>모델 다운로드 allowlist</li>
-        <li>앱 확장은 같은 API 재사용</li>
-      </ul>
-      <h2>최근 렌더</h2>
-      <div id="jobList" class="job-list"></div>
-    </aside>
+      </section>
+    </div>
   </main>
 
-  <footer>
-    MemeForge v0.3.1 · Web-local-first on Mac · App later · Identity · Compose · Gen
-  </footer>
+  <footer class="foot">MemeForge · 로컬 웹 스튜디오</footer>
   <script src="/static/app.js"></script>
 </body>
 </html>
