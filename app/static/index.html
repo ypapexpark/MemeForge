@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MemeForge · 웃긴 합성 스튜디오</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <header class="top">
+    <div class="brand">
+      <div class="logo">MF</div>
+      <div>
+        <h1>MemeForge</h1>
+        <p class="tag">personal free · 웃긴 얼굴 합성 / 사진·영상 합성 / 자연어 파이프라인</p>
+      </div>
+    </div>
+    <div class="top-meta">
+      <span id="modeBadge" class="badge">personal_free</span>
+      <span id="imgBadge" class="badge muted">image gen …</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel auth-panel" id="authPanel">
+      <h2>Access Token</h2>
+      <p class="help">서버 시작 시 터미널에 출력된 토큰을 붙여넣으세요. API 키는 서버에만 둡니다.</p>
+      <div class="row">
+        <input id="tokenInput" type="password" placeholder="X-Access-Token" autocomplete="off" />
+        <button id="saveTokenBtn" class="btn primary">잠금 해제</button>
+      </div>
+      <p id="authStatus" class="status"></p>
+    </section>
+
+    <section class="panel" id="studio" hidden>
+      <div class="tabs">
+        <button class="tab active" data-tab="pipeline">자연어 파이프라인</button>
+        <button class="tab" data-tab="faceswap">얼굴 합성</button>
+        <button class="tab" data-tab="compose">사진+영상 합성</button>
+        <button class="tab" data-tab="imagegen">이미지 생성</button>
+      </div>
+
+      <!-- Pipeline -->
+      <div class="tab-panel active" id="tab-pipeline">
+        <div class="grid-2">
+          <div>
+            <label>원본 영상</label>
+            <input type="file" id="pipeVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
+            <label>얼굴 사진 (선택)</label>
+            <input type="file" id="pipeFace" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+            <label>추가 이미지 (선택)</label>
+            <input type="file" id="pipeImage" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+          </div>
+          <div>
+            <label>명령어</label>
+            <textarea id="pipeCommand" rows="6" placeholder="예) 얼굴 바꿔주고, 왕관 이미지 만들어서 오른쪽 위에 올려. 자막: 실화냐"></textarea>
+            <div class="chips">
+              <button type="button" class="chip" data-fill="얼굴 바꿔줘">얼굴 바꿔줘</button>
+              <button type="button" class="chip" data-fill="이미지 만들어서 오른쪽 위에 붙여줘">이미지 붙여줘</button>
+              <button type="button" class="chip" data-fill="자막: 실화냐">자막 실화냐</button>
+            </div>
+            <button id="runPipeline" class="btn primary wide">파이프라인 실행</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Face swap -->
+      <div class="tab-panel" id="tab-faceswap">
+        <div class="grid-2">
+          <div>
+            <label>원본 영상</label>
+            <input type="file" id="fsVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
+            <label>바꿀 얼굴 사진</label>
+            <input type="file" id="fsFace" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+          </div>
+          <div class="hint-box">
+            <h3>팁</h3>
+            <ul>
+              <li>정면·밝은 얼굴 사진이 제일 잘 됩니다</li>
+              <li>지금은 밈 품질 CPU 엔진 (OpenCV)</li>
+              <li>나중에 InsightFace로 교체 가능</li>
+            </ul>
+            <button id="runFaceSwap" class="btn primary wide">얼굴 합성 시작</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compose -->
+      <div class="tab-panel" id="tab-compose">
+        <div class="grid-2">
+          <div>
+            <label>원본 영상</label>
+            <input type="file" id="cVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
+            <label>올릴 이미지 (선택)</label>
+            <input type="file" id="cImage" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+            <label>자막</label>
+            <input type="text" id="cSubtitle" placeholder="예능 자막" maxlength="80" />
+            <label>위치</label>
+            <select id="cPosition">
+              <option value="top_right">오른쪽 위</option>
+              <option value="top_left">왼쪽 위</option>
+              <option value="bottom_right">오른쪽 아래</option>
+              <option value="bottom_left">왼쪽 아래</option>
+              <option value="center">가운데</option>
+            </select>
+            <label>오버레이 크기 <span id="scaleVal">0.28</span></label>
+            <input type="range" id="cScale" min="0.1" max="0.7" step="0.01" value="0.28" />
+          </div>
+          <div>
+            <button id="runCompose" class="btn primary wide">합성 시작</button>
+            <p class="help">FFmpeg 기반. 원가 낮고 안정적 — personal free에 최적.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Image gen -->
+      <div class="tab-panel" id="tab-imagegen">
+        <label>프롬프트</label>
+        <textarea id="igPrompt" rows="4" placeholder="황금 왕관을 쓴 웃긴 고양이, 밈 스티커 스타일"></textarea>
+        <button id="runImageGen" class="btn primary wide">이미지 생성</button>
+        <p class="help">OPENAI_API_KEY가 없으면 로컬 플레이스홀더 이미지를 만듭니다.</p>
+      </div>
+
+      <div class="job-box">
+        <div class="job-head">
+          <h3>작업 상태</h3>
+          <span id="jobId" class="mono"></span>
+          <button id="cancelJobBtn" class="btn secondary small" type="button" hidden>취소</button>
+        </div>
+        <div class="progress"><div id="progressBar"></div></div>
+        <p id="jobMsg" class="status">대기 중</p>
+        <pre id="jobDetail" class="detail" hidden></pre>
+      </div>
+
+      <div class="result-box" id="resultBox" hidden>
+        <h3>결과</h3>
+        <video id="resultVideo" controls playsinline></video>
+        <img id="resultImage" alt="result" hidden />
+        <a id="downloadLink" class="btn secondary" download>다운로드</a>
+      </div>
+    </section>
+
+    <aside class="panel side">
+      <h2>보안 · 비용</h2>
+      <ul class="secure-list">
+        <li>토큰 없는 요청 거부</li>
+        <li>업로드 확장자 + magic bytes 검증</li>
+        <li>경로 Traversal 차단 (basename only)</li>
+        <li>FFmpeg는 shell=False argv 실행</li>
+        <li>API 키는 서버 .env 전용</li>
+        <li>지금은 <strong>크레딧 차감 없음</strong></li>
+        <li>job마다 estimated_cost_units 기록 (상용화 대비)</li>
+      </ul>
+      <h2>최근 작업</h2>
+      <div id="jobList" class="job-list"></div>
+    </aside>
+  </main>
+
+  <footer>
+    MemeForge v0.2 · 독립 프로젝트 · personal_free · 상용화 시 commercial_credits
+  </footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
