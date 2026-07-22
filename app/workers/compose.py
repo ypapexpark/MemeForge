@@ -5,6 +5,7 @@ from typing import Any, Callable, Dict
 from uuid import uuid4
 
 from app.config import Settings
+from app.export_presets import get_preset, normalize_platform
 from app.security import resolve_under
 from app.workers.ffmpeg_util import compose_overlay, probe_video
 
@@ -19,6 +20,10 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
     subtitle = (request.get("subtitle") or "").strip()
     overlay_scale = float(request.get("overlay_scale") or 0.28)
     position = (request.get("position") or "top_right").lower()
+    platform = normalize_platform(
+        request.get("quality") or settings.face_swap_quality or "instagram"
+    )
+    export = get_preset(platform)
 
     if not video_name:
         raise ValueError("video_file is required")
@@ -40,10 +45,10 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
     }
     ox, oy = pos_map.get(position, pos_map["top_right"])
 
-    out_name = f"{uuid4().hex}_compose.mp4"
+    out_name = f"{uuid4().hex}_{platform}_compose.mp4"
     out_path = settings.outputs_path / out_name
 
-    progress(0.2, "Compositing with FFmpeg…")
+    progress(0.2, f"합성 + {export['title']} 규격 인코딩…")
     compose_overlay(
         video=video,
         output=out_path,
@@ -53,12 +58,24 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         overlay_scale=max(0.08, min(overlay_scale, 0.8)),
         subtitle=subtitle,
         max_seconds=settings.max_video_seconds,
+        platform=platform,
     )
     progress(0.95, "Finalizing…")
     return {
         "output_file": out_name,
         "output_url": f"/api/files/outputs/{out_name}",
         "duration_probed": info.get("duration"),
-        "width": info.get("width"),
-        "height": info.get("height"),
+        "width": export["width"],
+        "height": export["height"],
+        "platform": platform,
+        "output_resolution": f"{export['width']}x{export['height']}",
+        "output_label": f"{export['title']} · {export['res_label']}",
+        "quality": platform,
+        "encode": {
+            "codec": "h264",
+            "crf": export["crf"],
+            "audio": export["audio_br"],
+            "fps": export["fps"],
+            "aspect": export["aspect_label"],
+        },
     }

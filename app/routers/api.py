@@ -34,8 +34,12 @@ class JobCreateBody(BaseModel):
     subtitle: Optional[str] = None
     position: Optional[str] = "top_right"
     overlay_scale: Optional[float] = 0.28
-    # studio | balanced | draft — face identity quality tier
-    quality: Optional[str] = Field(default="studio", pattern="^(studio|balanced|draft)$")
+    # Social export: instagram | tiktok | youtube_shorts | youtube
+    # (legacy studio|balanced|draft still accepted → mapped server-side)
+    quality: Optional[str] = Field(
+        default="instagram",
+        pattern="^(instagram|tiktok|youtube_shorts|youtube|studio|balanced|draft)$",
+    )
 
 
 @router.get("/health")
@@ -74,12 +78,16 @@ async def public_config(request: Request) -> Dict[str, Any]:
         "image_gen_enabled": settings.image_gen_enabled,
         "face_engines": list_engines(),
         "face_engine_active": resolve_engine_name(settings),
+        "export_presets": __import__(
+            "app.export_presets", fromlist=["list_presets_public"]
+        ).list_presets_public(),
         "features": [
             "identity_transfer",
             "photo_video_compose",
             "image_gen",
             "pipeline",
             "local_demo",
+            "social_export",
         ],
         "product_pillars": [
             "High-fidelity photo & video generation studio",
@@ -147,7 +155,7 @@ async def local_demo_compose(
                 "subtitle": "MemeForge local demo",
                 "position": "top_right",
                 "overlay_scale": 0.28,
-                "quality": "studio",
+                "quality": "instagram",
             },
         )
     except RuntimeError as e:

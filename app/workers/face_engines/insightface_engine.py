@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 
 from app.config import Settings
+from app.export_presets import ffmpeg_encode_args, get_preset, normalize_platform, vf_fit_cover
 from app.security import resolve_under
 from app.workers.face_engines.model_bootstrap import ensure_inswapper, insightface_root
 from app.workers.ffmpeg_util import has_audio, probe_video, require_ffmpeg, run_cmd
@@ -119,38 +120,23 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     max_frames = int(fps * settings.max_video_seconds) if fps > 0 else settings.max_video_seconds * 24
 
-    # Quality tiers (user-facing: 1080p / 720p / draft)
-    quality = (request.get("quality") or settings.face_swap_quality or "studio").lower()
-    if quality == "draft":
-        max_long_edge = 1280  # ~720p class
-        frame_stride = 2
-        crf = "23"
-        audio_br = "128k"
-        preset = "veryfast"
-        label_res = "720p급 (긴 변≤1280)"
-    elif quality == "balanced":
-        max_long_edge = 1920  # ~1080p class
-        frame_stride = 1
-        crf = "18"
-        audio_br = "160k"
-        preset = "medium"
-        label_res = "1080p급 (긴 변≤1920)"
-    else:
-        quality = "studio"
-        max_long_edge = 1920  # Full HD cap; never upscale above source
-        frame_stride = 1
-        crf = "16"
-        audio_br = "192k"
-        preset = "medium"
-        label_res = "1080p 고화질 (긴 변≤1920, 원본 초과 확대 없음)"
+    # Social platform export (instagram / tiktok / youtube_shorts / youtube)
+    platform = normalize_platform(
+        request.get("quality") or settings.face_swap_quality or "instagram"
+    )
+    export = get_preset(platform)
+    label_res = export["res_label"]
+    frame_stride = 1
 
+    # Work at source size, cap long edge for CPU (export step scales to platform)
+    max_long_edge = 1920
     long_edge = max(src_w, src_h)
     scale = 1.0 if long_edge <= max_long_edge else max_long_edge / float(long_edge)
     width = max(2, int(round(src_w * scale) // 2 * 2))
     height = max(2, int(round(src_h * scale) // 2 * 2))
 
     tmp_raw = settings.outputs_path / f"{uuid4().hex}_studio_raw.mp4"
-    out_name = f"{uuid4().hex}_identity.mp4"
+    out_name = f"{uuid4().hex}_{platform}.mp4"
     out_path = settings.outputs_path / out_name
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     out_fps = fps / frame_stride if frame_stride > 1 else fps
@@ -202,7 +188,7 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
                 denom = min(total, max_frames) if total > 0 else max_frames
                 progress(
                     0.15 + 0.7 * min(1.0, idx / max(denom, 1)),
-                    f"고화질 얼굴 입히기… {idx} · {label_res}",
+                    f"얼굴 입히기… {idx} · {export['title']} 출력 준비",
                 )
     finally:
         cap.release()
@@ -212,18 +198,22 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         tmp_raw.unlink(missing_ok=True)
         raise RuntimeError("No frames written from video.")
 
-    progress(0.88, f"H.264 저장 중… {label_res} · CRF {crf}")
+    tw, th, tfps = int(export["width"]), int(export["height"]), int(export["fps"])
+    progress(0.88, f"{export['title']} 규격으로 저장… {label_res}")
     ffmpeg = require_ffmpeg()
+    audio_ok = has_audio(video_path)
     args = [ffmpeg, "-y", "-i", str(tmp_raw)]
-    if has_audio(video_path):
-        args += ["-i", str(video_path), "-map", "0:v:0", "-map", "1:a:0?", "-shortest"]
-    else:
-        args += ["-map", "0:v:0"]
+    if audio_ok:
+        args += ["-i", str(video_path)]
     args += [
-        "-c:v", "libx264", "-preset", preset, "-crf", crf,
-        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", audio_br,
-        "-movflags", "+faststart", str(out_path),
+        "-vf",
+        vf_fit_cover(tw, th, tfps),
+        "-map",
+        "0:v:0",
     ]
+    if audio_ok:
+        args += ["-map", "1:a:0?", "-shortest"]
+    args += ffmpeg_encode_args(export, str(out_path), has_audio=audio_ok)
     try:
         run_cmd(args, timeout=1200)
     finally:
@@ -236,17 +226,25 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         "frames": written,
         "source_frames_scanned": idx,
         "source_resolution": f"{src_w}x{src_h}",
-        "output_resolution": f"{width}x{height}",
-        "output_label": label_res,
+        "output_resolution": f"{tw}x{th}",
+        "output_label": f"{export['title']} · {label_res}",
+        "platform": platform,
         "face_hit_rate": round(faces_hit / max(written, 1), 3),
         "engine": "insightface_inswapper",
-        "quality_tier": quality,
-        "quality": quality,
-        "encode": {"codec": "h264", "crf": int(crf), "preset": preset, "audio": audio_br},
+        "quality_tier": platform,
+        "quality": platform,
+        "encode": {
+            "codec": "h264",
+            "crf": int(export["crf"]),
+            "preset": export["x264_preset"],
+            "audio": export["audio_br"],
+            "fps": tfps,
+            "aspect": export["aspect_label"],
+        },
         "providers": _providers(),
         "quality_note": (
-            f"{label_res}. InsightFace identity transfer. "
-            "정면·밝은 얼굴 사진과 1080p 원본 영상이 가장 좋습니다."
+            f"{export['title']} 업로드용 {label_res}. "
+            "정면·밝은 얼굴 사진일수록 결과가 좋습니다."
         ),
         "duration_probed": info.get("duration"),
     }

@@ -123,11 +123,19 @@ def compose_overlay(
     overlay_scale: float = 0.28,
     subtitle: str = "",
     max_seconds: int = 60,
+    platform: Optional[str] = None,
 ) -> Path:
+    from app.export_presets import (
+        ffmpeg_encode_args,
+        get_preset,
+        normalize_platform,
+    )
+
     ffmpeg = require_ffmpeg()
     output.parent.mkdir(parents=True, exist_ok=True)
     info = probe_video(video)
     vw = int(info.get("width") or 720)
+    audio = has_audio(video)
 
     tmp_dir = Path(tempfile.mkdtemp(prefix="mf_compose_"))
     try:
@@ -151,7 +159,6 @@ def compose_overlay(
             sub_png = tmp_dir / "subtitle.png"
             render_subtitle_png(subtitle, vw, sub_png)
             inputs += ["-i", str(sub_png)]
-            # bottom center
             filter_parts.append(f"[{next_idx}:v]format=rgba[sub{next_idx}]")
             filter_parts.append(
                 f"{v_in}[sub{next_idx}]overlay=(W-w)/2:H-h-36:format=auto[v{next_idx}]"
@@ -159,47 +166,56 @@ def compose_overlay(
             v_in = f"[v{next_idx}]"
             next_idx += 1
 
-        if not filter_parts:
-            # passthrough re-encode (normalize)
-            filter_parts.append(f"{v_in}null[vout]")
+        plat = normalize_platform(platform) if platform else None
+        if plat:
+            p = get_preset(plat)
+            last = v_in.strip("[]")
+            filter_parts.append(
+                f"[{last}]scale={p['width']}:{p['height']}:force_original_aspect_ratio=increase,"
+                f"crop={p['width']}:{p['height']},fps={p['fps']},format=yuv420p[vout]"
+            )
             v_in = "[vout]"
+            filter_complex = ";".join(filter_parts)
+            args = inputs + [
+                "-t",
+                str(max_seconds),
+                "-filter_complex",
+                filter_complex,
+                "-map",
+                "[vout]",
+            ]
+            if audio:
+                args += ["-map", "0:a?", "-shortest"]
+            args += ffmpeg_encode_args(p, str(output), has_audio=audio)
         else:
-            # rename final label to vout if needed
-            if v_in != "[vout]":
-                # last label is already v_in
-                pass
+            if not filter_parts:
+                filter_parts.append(f"{v_in}null[vout]")
+                v_in = "[vout]"
+            filter_complex = ";".join(filter_parts)
+            args = inputs + [
+                "-t",
+                str(max_seconds),
+                "-filter_complex",
+                filter_complex,
+                "-map",
+                v_in,
+            ]
+            if audio:
+                args += ["-map", "0:a?", "-c:a", "aac", "-b:a", "128k", "-shortest"]
+            args += [
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "20",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                str(output),
+            ]
 
-        filter_complex = ";".join(filter_parts)
-        # map last label
-        last_label = v_in if v_in.startswith("[") else "[0:v]"
-        if not filter_parts:
-            last_label = "[vout]"
-
-        args = inputs + [
-            "-t",
-            str(max_seconds),
-        ]
-        if filter_parts:
-            args += ["-filter_complex", filter_complex, "-map", last_label]
-        else:
-            args += ["-map", "0:v"]
-
-        if has_audio(video):
-            args += ["-map", "0:a?", "-c:a", "aac", "-b:a", "128k", "-shortest"]
-
-        args += [
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "20",
-            "-pix_fmt",
-            "yuv420p",
-            "-movflags",
-            "+faststart",
-            str(output),
-        ]
         run_cmd(args, timeout=900)
         return output
     finally:

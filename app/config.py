@@ -31,8 +31,8 @@ class Settings(BaseSettings):
 
     # Face identity: auto | insightface | opencv
     face_swap_engine: str = "auto"
-    # studio | balanced | draft
-    face_swap_quality: str = "studio"
+    # Default social export: instagram | tiktok | youtube_shorts | youtube
+    face_swap_quality: str = "instagram"
 
     # Local Mac web DX: allow loopback-only bootstrap (token auto-fill).
     # Forced OFF if host is not loopback (see is_loopback_bind).

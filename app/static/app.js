@@ -304,50 +304,134 @@
     $("scaleVal").textContent = e.target.value;
   });
 
-  const QUALITY_HINTS = {
-    studio:
-      "<strong>스튜디오 · 고화질</strong> — 최대 <strong>1080p (Full HD)</strong>. " +
-      "전 프레임을 처리하고 H.264 CRF 16으로 저장합니다. " +
-      "원본이 720p면 720p로, 1080p 이상이면 긴 변 1920px(1080p급)까지 유지합니다. " +
-      "최종 결과·공유용으로 권장합니다.",
-    balanced:
-      "<strong>밸런스 · 표준</strong> — 최대 <strong>1080p</strong>를 유지하되 인코딩을 조금 가볍게(CRF 18). " +
-      "전 프레임 처리. 화질과 속도의 중간입니다.",
-    draft:
-      "<strong>드래프트 · 빠른 미리보기</strong> — 최대 <strong>720p</strong>. " +
-      "2프레임마다 1장만 처리하고 CRF 23으로 용량을 줄입니다. " +
-      "얼굴 위치·느낌만 빠르게 확인할 때 쓰세요. 최종본은 스튜디오로 다시 뽑는 것이 좋습니다.",
-  };
+  /** Fallback if /api/config/public is unavailable */
+  const PLATFORM_FALLBACK = [
+    {
+      id: "instagram",
+      title: "Instagram",
+      subtitle: "릴스 · 스토리 · 피드 세로",
+      badge: "세로 추천",
+      res_label: "1080×1920 (Full HD 세로)",
+      bullets: [
+        "해상도: 1080×1920 (9:16 세로)",
+        "맞춤: 화면 꽉 채움 · 가운데 크롭",
+        "프레임: 최대 30fps",
+        "인코딩: H.264 · CRF 18 · 오디오 192kbps",
+        "용도: 릴스, 스토리, 세로 피드",
+      ],
+      hint:
+        "<strong>Instagram</strong> — <strong>1080×1920 (9:16)</strong> 릴스·스토리 규격. 가운데 크롭 · Full HD 세로.",
+    },
+    {
+      id: "tiktok",
+      title: "TikTok",
+      subtitle: "틱톡 세로 영상",
+      badge: null,
+      res_label: "1080×1920 (Full HD 세로)",
+      bullets: [
+        "해상도: 1080×1920 (9:16 세로)",
+        "맞춤: 풀스크린 가운데 크롭",
+        "프레임: 최대 30fps",
+        "인코딩: H.264 · CRF 19 · 오디오 192kbps",
+        "용도: 틱톡 업로드",
+      ],
+      hint: "<strong>TikTok</strong> — <strong>1080×1920 (9:16)</strong> 세로 풀스크린 규격.",
+    },
+    {
+      id: "youtube_shorts",
+      title: "YouTube Shorts",
+      subtitle: "유튜브 쇼츠 세로",
+      badge: null,
+      res_label: "1080×1920 (Full HD 세로)",
+      bullets: [
+        "해상도: 1080×1920 (9:16 세로)",
+        "맞춤: 가운데 크롭",
+        "프레임: 최대 30fps",
+        "인코딩: H.264 · CRF 17 · 오디오 192kbps",
+        "용도: 유튜브 쇼츠",
+      ],
+      hint: "<strong>YouTube Shorts</strong> — <strong>1080×1920 (9:16)</strong> 쇼츠 세로 권장.",
+    },
+    {
+      id: "youtube",
+      title: "YouTube",
+      subtitle: "일반 업로드 가로 1080p",
+      badge: "가로",
+      res_label: "1920×1080 (Full HD 가로)",
+      bullets: [
+        "해상도: 1920×1080 (16:9 가로)",
+        "맞춤: 16:9 가운데 크롭",
+        "프레임: 최대 30fps",
+        "인코딩: H.264 · CRF 18 · 오디오 192kbps",
+        "용도: 유튜브 일반(가로) 업로드",
+      ],
+      hint:
+        "<strong>YouTube 일반</strong> — <strong>1920×1080 (16:9)</strong> 가로. 쇼츠는 Shorts를 고르세요.",
+    },
+  ];
 
-  function getSelectedQuality() {
-    const el = document.querySelector('input[name="fsQuality"]:checked');
-    return el?.value || "studio";
-  }
+  let platformPresets = PLATFORM_FALLBACK.slice();
 
-  function bindQualityCards() {
-    const cards = document.querySelectorAll(".q-card");
-    const hint = $("fsQualityHint");
+  function renderPlatformGrid(gridId, radioName, hintId, defaultId) {
+    const grid = $(gridId);
+    const hint = $(hintId);
+    if (!grid) return;
+
+    grid.innerHTML = "";
+    platformPresets.forEach((p, i) => {
+      const checked = p.id === defaultId || (!defaultId && i === 0);
+      const label = document.createElement("label");
+      label.className = "q-card" + (checked ? " active" : "");
+      label.innerHTML = `
+        <input type="radio" name="${radioName}" value="${p.id}" ${checked ? "checked" : ""} />
+        ${p.badge ? `<span class="q-badge">${p.badge}</span>` : ""}
+        <span class="q-title">${p.title}</span>
+        <span class="q-res">${p.subtitle || ""} · <strong>${p.res_label || ""}</strong></span>
+        <ul class="q-list">${(p.bullets || []).map((b) => `<li>${b}</li>`).join("")}</ul>
+      `;
+      grid.appendChild(label);
+    });
+
     const sync = () => {
-      const q = getSelectedQuality();
-      cards.forEach((c) => {
-        const input = c.querySelector('input[name="fsQuality"]');
-        c.classList.toggle("active", input && input.value === q && input.checked);
+      const q = getSelectedPlatform(radioName) || defaultId || "instagram";
+      grid.querySelectorAll(".q-card").forEach((c) => {
+        const input = c.querySelector(`input[name="${radioName}"]`);
+        c.classList.toggle("active", !!(input && input.checked));
       });
-      if (hint && QUALITY_HINTS[q]) hint.innerHTML = QUALITY_HINTS[q];
+      const preset = platformPresets.find((x) => x.id === q);
+      if (hint && preset) hint.innerHTML = preset.hint || "";
     };
-    cards.forEach((c) => {
+
+    grid.querySelectorAll(".q-card").forEach((c) => {
       c.addEventListener("click", () => {
-        const input = c.querySelector('input[name="fsQuality"]');
+        const input = c.querySelector(`input[name="${radioName}"]`);
         if (input) input.checked = true;
         sync();
       });
     });
-    document.querySelectorAll('input[name="fsQuality"]').forEach((r) => {
+    grid.querySelectorAll(`input[name="${radioName}"]`).forEach((r) => {
       r.addEventListener("change", sync);
     });
     sync();
   }
-  bindQualityCards();
+
+  function getSelectedPlatform(radioName) {
+    const el = document.querySelector(`input[name="${radioName}"]:checked`);
+    return el?.value || "instagram";
+  }
+
+  function getSelectedQuality() {
+    return getSelectedPlatform("fsPlatform");
+  }
+
+  function getComposePlatform() {
+    return getSelectedPlatform("cPlatform");
+  }
+
+  function mountPlatformPickers() {
+    renderPlatformGrid("fsPlatformGrid", "fsPlatform", "fsQualityHint", "instagram");
+    renderPlatformGrid("cPlatformGrid", "cPlatform", "cQualityHint", "instagram");
+  }
 
   document.querySelectorAll(".chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -434,6 +518,7 @@
           subtitle: $("cSubtitle").value,
           position: $("cPosition").value,
           overlay_scale: parseFloat($("cScale").value),
+          quality: getComposePlatform(),
         },
       });
       await pollJob(job.id);
@@ -478,6 +563,16 @@
   (async () => {
     clearResultMedia();
     setMode("identity");
+    try {
+      const pub = await fetch("/api/config/public").then((r) => r.json());
+      if (Array.isArray(pub.export_presets) && pub.export_presets.length) {
+        platformPresets = pub.export_presets;
+      }
+    } catch {
+      /* use fallback */
+    }
+    mountPlatformPickers();
+
     const saved = getToken();
     if (saved) {
       const ok = await unlockWithToken(saved);
