@@ -114,24 +114,47 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         raise RuntimeError("Failed to open video.")
 
     fps = cap.get(cv2.CAP_PROP_FPS) or 24.0
-    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or info.get("width") or 720)
-    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or info.get("height") or 1280)
+    src_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or info.get("width") or 720)
+    src_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or info.get("height") or 1280)
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     max_frames = int(fps * settings.max_video_seconds) if fps > 0 else settings.max_video_seconds * 24
 
-    # Optional quality: process every Nth frame for speed on long clips (default 1 = full)
+    # Quality tiers (user-facing: 1080p / 720p / draft)
     quality = (request.get("quality") or settings.face_swap_quality or "studio").lower()
-    frame_stride = 1
-    if quality == "balanced":
-        frame_stride = 1
-    elif quality == "draft":
+    if quality == "draft":
+        max_long_edge = 1280  # ~720p class
         frame_stride = 2
+        crf = "23"
+        audio_br = "128k"
+        preset = "veryfast"
+        label_res = "720p급 (긴 변≤1280)"
+    elif quality == "balanced":
+        max_long_edge = 1920  # ~1080p class
+        frame_stride = 1
+        crf = "18"
+        audio_br = "160k"
+        preset = "medium"
+        label_res = "1080p급 (긴 변≤1920)"
+    else:
+        quality = "studio"
+        max_long_edge = 1920  # Full HD cap; never upscale above source
+        frame_stride = 1
+        crf = "16"
+        audio_br = "192k"
+        preset = "medium"
+        label_res = "1080p 고화질 (긴 변≤1920, 원본 초과 확대 없음)"
+
+    long_edge = max(src_w, src_h)
+    scale = 1.0 if long_edge <= max_long_edge else max_long_edge / float(long_edge)
+    width = max(2, int(round(src_w * scale) // 2 * 2))
+    height = max(2, int(round(src_h * scale) // 2 * 2))
 
     tmp_raw = settings.outputs_path / f"{uuid4().hex}_studio_raw.mp4"
     out_name = f"{uuid4().hex}_identity.mp4"
     out_path = settings.outputs_path / out_name
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-    writer = cv2.VideoWriter(str(tmp_raw), fourcc, fps / frame_stride if frame_stride > 1 else fps, (width, height))
+    out_fps = fps / frame_stride if frame_stride > 1 else fps
+    writer = cv2.VideoWriter(str(tmp_raw), fourcc, out_fps, (width, height))
     if not writer.isOpened():
         cap.release()
         raise RuntimeError("Failed to open video writer.")
@@ -169,6 +192,9 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
                     last_face = None
                 # Do not re-paste with a stale face object (causes warping / ghosting).
 
+            if scale != 1.0:
+                frame = cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)
+
             writer.write(frame)
             written += 1
             idx += 1
@@ -176,7 +202,7 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
                 denom = min(total, max_frames) if total > 0 else max_frames
                 progress(
                     0.15 + 0.7 * min(1.0, idx / max(denom, 1)),
-                    f"Studio identity transfer… {idx} frames",
+                    f"고화질 얼굴 입히기… {idx} · {label_res}",
                 )
     finally:
         cap.release()
@@ -186,18 +212,16 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         tmp_raw.unlink(missing_ok=True)
         raise RuntimeError("No frames written from video.")
 
-    progress(0.88, "High-quality encode (H.264)…")
+    progress(0.88, f"H.264 저장 중… {label_res} · CRF {crf}")
     ffmpeg = require_ffmpeg()
-    # Higher quality CRF for studio output
-    crf = "16" if quality == "studio" else "18"
     args = [ffmpeg, "-y", "-i", str(tmp_raw)]
     if has_audio(video_path):
         args += ["-i", str(video_path), "-map", "0:v:0", "-map", "1:a:0?", "-shortest"]
     else:
         args += ["-map", "0:v:0"]
     args += [
-        "-c:v", "libx264", "-preset", "medium", "-crf", crf,
-        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+        "-c:v", "libx264", "-preset", preset, "-crf", crf,
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", audio_br,
         "-movflags", "+faststart", str(out_path),
     ]
     try:
@@ -211,11 +235,18 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         "output_url": f"/api/files/outputs/{out_name}",
         "frames": written,
         "source_frames_scanned": idx,
+        "source_resolution": f"{src_w}x{src_h}",
+        "output_resolution": f"{width}x{height}",
+        "output_label": label_res,
         "face_hit_rate": round(faces_hit / max(written, 1), 3),
         "engine": "insightface_inswapper",
-        "quality_tier": "studio" if quality != "draft" else "draft",
+        "quality_tier": quality,
         "quality": quality,
+        "encode": {"codec": "h264", "crf": int(crf), "preset": preset, "audio": audio_br},
         "providers": _providers(),
-        "quality_note": "InsightFace identity transfer (inswapper). Best with frontal, well-lit faces.",
+        "quality_note": (
+            f"{label_res}. InsightFace identity transfer. "
+            "정면·밝은 얼굴 사진과 1080p 원본 영상이 가장 좋습니다."
+        ),
         "duration_probed": info.get("duration"),
     }

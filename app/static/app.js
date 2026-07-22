@@ -131,7 +131,17 @@
           clearInterval(pollTimer);
           pollTimer = null;
           setCancelVisible(false);
-          if (job.status === "succeeded") showResult(job);
+          if (job.status === "succeeded") {
+            showResult(job);
+            const r = job.result || {};
+            const qbits = [];
+            if (r.output_label) qbits.push(r.output_label);
+            if (r.output_resolution) qbits.push(r.output_resolution);
+            if (r.encode?.crf != null) qbits.push(`CRF ${r.encode.crf}`);
+            if (qbits.length) {
+              $("jobMsg").textContent = `완료 · ${qbits.join(" · ")}`;
+            }
+          }
           if (job.status === "failed") setProgress(1, "실패했습니다", job.error);
           refreshJobs();
         }
@@ -294,6 +304,51 @@
     $("scaleVal").textContent = e.target.value;
   });
 
+  const QUALITY_HINTS = {
+    studio:
+      "<strong>스튜디오 · 고화질</strong> — 최대 <strong>1080p (Full HD)</strong>. " +
+      "전 프레임을 처리하고 H.264 CRF 16으로 저장합니다. " +
+      "원본이 720p면 720p로, 1080p 이상이면 긴 변 1920px(1080p급)까지 유지합니다. " +
+      "최종 결과·공유용으로 권장합니다.",
+    balanced:
+      "<strong>밸런스 · 표준</strong> — 최대 <strong>1080p</strong>를 유지하되 인코딩을 조금 가볍게(CRF 18). " +
+      "전 프레임 처리. 화질과 속도의 중간입니다.",
+    draft:
+      "<strong>드래프트 · 빠른 미리보기</strong> — 최대 <strong>720p</strong>. " +
+      "2프레임마다 1장만 처리하고 CRF 23으로 용량을 줄입니다. " +
+      "얼굴 위치·느낌만 빠르게 확인할 때 쓰세요. 최종본은 스튜디오로 다시 뽑는 것이 좋습니다.",
+  };
+
+  function getSelectedQuality() {
+    const el = document.querySelector('input[name="fsQuality"]:checked');
+    return el?.value || "studio";
+  }
+
+  function bindQualityCards() {
+    const cards = document.querySelectorAll(".q-card");
+    const hint = $("fsQualityHint");
+    const sync = () => {
+      const q = getSelectedQuality();
+      cards.forEach((c) => {
+        const input = c.querySelector('input[name="fsQuality"]');
+        c.classList.toggle("active", input && input.value === q && input.checked);
+      });
+      if (hint && QUALITY_HINTS[q]) hint.innerHTML = QUALITY_HINTS[q];
+    };
+    cards.forEach((c) => {
+      c.addEventListener("click", () => {
+        const input = c.querySelector('input[name="fsQuality"]');
+        if (input) input.checked = true;
+        sync();
+      });
+    });
+    document.querySelectorAll('input[name="fsQuality"]').forEach((r) => {
+      r.addEventListener("change", sync);
+    });
+    sync();
+  }
+  bindQualityCards();
+
   document.querySelectorAll(".chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       const ta = $("pipeCommand");
@@ -353,7 +408,7 @@
       setProgress(0.02, "올리는 중…");
       const video_file = (await uploadFile($("fsVideo").files[0])).file;
       const face_file = (await uploadFile($("fsFace").files[0])).file;
-      const quality = $("fsQuality").value || "studio";
+      const quality = getSelectedQuality();
       const job = await api("/api/jobs", {
         method: "POST",
         json: { job_type: "face_swap", video_file, face_file, quality },

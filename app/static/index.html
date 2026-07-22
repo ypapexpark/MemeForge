@@ -83,18 +83,59 @@
                 <span class="file-name" data-for="fsFace">아직 없음</span>
               </label>
             </div>
-            <div class="step compact">
-              <span class="step-label">③ 품질</span>
-              <select id="fsQuality">
-                <option value="studio" selected>최고 품질</option>
-                <option value="balanced">보통</option>
-                <option value="draft">빠른 미리보기</option>
-              </select>
+            <div class="step">
+              <span class="step-label">③ 결과 화질 선택</span>
+              <div class="quality-grid" role="radiogroup" aria-label="결과 화질">
+                <label class="q-card active">
+                  <input type="radio" name="fsQuality" id="fsQualityStudio" value="studio" checked />
+                  <span class="q-badge">권장</span>
+                  <span class="q-title">스튜디오 · 고화질</span>
+                  <span class="q-res">최대 <strong>1080p</strong> (Full HD)</span>
+                  <ul class="q-list">
+                    <li>해상도: 원본 유지, 긴 변 최대 1920px</li>
+                    <li>프레임: 전 프레임 처리 (빠짐없이)</li>
+                    <li>인코딩: H.264 · CRF 16 (고화질)</li>
+                    <li>오디오: 192kbps · 원본 소리 유지</li>
+                    <li>용도: 저장·공유·최종 결과물</li>
+                  </ul>
+                </label>
+                <label class="q-card">
+                  <input type="radio" name="fsQuality" id="fsQualityBalanced" value="balanced" />
+                  <span class="q-title">밸런스 · 표준</span>
+                  <span class="q-res">최대 <strong>1080p</strong> · 속도 균형</span>
+                  <ul class="q-list">
+                    <li>해상도: 긴 변 최대 1920px (1080p급)</li>
+                    <li>프레임: 전 프레임 처리</li>
+                    <li>인코딩: H.264 · CRF 18 (표준 화질)</li>
+                    <li>오디오: 160kbps</li>
+                    <li>용도: 일상 미리보기·빠른 확인</li>
+                  </ul>
+                </label>
+                <label class="q-card">
+                  <input type="radio" name="fsQuality" id="fsQualityDraft" value="draft" />
+                  <span class="q-title">드래프트 · 빠른 미리보기</span>
+                  <span class="q-res">최대 <strong>720p</strong> (HD)</span>
+                  <ul class="q-list">
+                    <li>해상도: 긴 변 최대 1280px (720p급)</li>
+                    <li>프레임: 2프레임마다 1장 (더 빠름)</li>
+                    <li>인코딩: H.264 · CRF 23 (용량↓)</li>
+                    <li>오디오: 128kbps</li>
+                    <li>용도: 구도·얼굴 위치만 빠르게 확인</li>
+                  </ul>
+                </label>
+              </div>
+              <p id="fsQualityHint" class="quality-hint">
+                <strong>스튜디오</strong>를 고르면 1080p급 고화질로 저장합니다.
+                원본이 720p면 720p로, 1080p 이상이면 최대 1080p(긴 변 1920)로 맞춥니다. 억지로 키우지 않아 선명도가 깨지지 않습니다.
+              </p>
             </div>
           </div>
 
           <button id="runFaceSwap" class="btn primary big" type="button">얼굴 입히기 시작</button>
-          <p class="tip">정면·밝은 얼굴 사진일수록 결과가 자연스럽습니다. 동의된 얼굴만 사용하세요.</p>
+          <p class="tip">
+            <strong>좋은 결과 팁:</strong> 얼굴 사진은 정면·밝은 조명·고해상(가능하면 512px 이상).
+            영상도 가능하면 <strong>1080p</strong> 원본을 올리세요. 동의된 얼굴만 사용하세요.
+          </p>
         </div>
 
         <!-- Compose -->
@@ -142,6 +183,10 @@
           </div>
 
           <button id="runCompose" class="btn primary big" type="button">합성 시작</button>
+          <p class="tip">
+            <strong>화질:</strong> 합성 결과는 원본 영상 해상도를 유지한 채 H.264로 저장합니다
+            (CRF 20 · 오디오 128kbps). 선명한 결과에는 <strong>1080p 원본 영상</strong>을 권장합니다.
+          </p>
         </div>
 
         <!-- Image gen -->
