@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
@@ -28,6 +28,8 @@ class JobCreateBody(BaseModel):
     job_type: str = Field(..., pattern="^(compose|face_swap|image_gen|pipeline)$")
     video_file: Optional[str] = None
     face_file: Optional[str] = None
+    # Multiple identity photos (preferred for multi-person). Order = left→right slots.
+    face_files: Optional[List[str]] = None
     image_file: Optional[str] = None
     prompt: Optional[str] = None
     command: Optional[str] = None
@@ -40,12 +42,13 @@ class JobCreateBody(BaseModel):
         default="instagram",
         pattern="^(instagram|tiktok|youtube_shorts|youtube|studio|balanced|draft)$",
     )
-    # Face swap: which faces in the video get the identity photo
-    # largest = only biggest face per frame | all = every face (same photo)
+    # largest | all | slots (left→right multi identity)
     face_target_mode: Optional[str] = Field(
         default="largest",
-        pattern="^(largest|all|everyone|all_faces|multi)$",
+        pattern="^(largest|all|everyone|all_faces|multi|slots|by_position|ltr|multi_slot|multi_identity)$",
     )
+    # How many people you plan to map (UI); also caps slot matching
+    person_count: Optional[int] = Field(default=1, ge=1, le=4)
     max_faces: Optional[int] = Field(default=6, ge=1, le=8)
 
 
@@ -229,11 +232,34 @@ async def create_job(
         name = req.get(key)
         if name:
             resolve_under(settings.uploads_path, name)
+    face_files = req.get("face_files") or []
+    if isinstance(face_files, list):
+        for name in face_files:
+            if name:
+                resolve_under(settings.uploads_path, str(name))
 
     if job_type == "compose" and not req.get("video_file"):
         raise HTTPException(400, "compose requires video_file")
-    if job_type == "face_swap" and (not req.get("video_file") or not req.get("face_file")):
-        raise HTTPException(400, "face_swap requires video_file and face_file")
+    if job_type == "face_swap":
+        has_faces = bool(req.get("face_file")) or (
+            isinstance(face_files, list) and any(face_files)
+        )
+        if not req.get("video_file") or not has_faces:
+            raise HTTPException(400, "face_swap requires video_file and at least one face photo")
+        # Normalize: ensure face_files list for workers
+        if not face_files and req.get("face_file"):
+            req["face_files"] = [req["face_file"]]
+        elif face_files:
+            req["face_files"] = [str(x) for x in face_files if x]
+            if not req.get("face_file"):
+                req["face_file"] = req["face_files"][0]
+        n = len(req.get("face_files") or [])
+        mode = (req.get("face_target_mode") or "").lower()
+        if n >= 2 and mode in ("", "largest", "auto"):
+            req["face_target_mode"] = "slots"
+        if req.get("person_count") and int(req["person_count"]) >= 2 and n >= 2:
+            req["face_target_mode"] = "slots"
+            req["max_faces"] = max(int(req.get("max_faces") or n), n)
     if job_type == "image_gen" and not (req.get("prompt") or "").strip():
         raise HTTPException(400, "image_gen requires prompt")
     if job_type == "pipeline" and not (req.get("command") or "").strip():

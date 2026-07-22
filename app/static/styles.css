@@ -273,6 +273,49 @@ input:focus, textarea:focus, select:focus {
 }
 .quality-hint strong { color: var(--text); }
 
+/* Person count chips */
+.person-count {
+  display: flex; flex-wrap: wrap; gap: 8px;
+}
+.pc-chip {
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 64px; padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(0,0,0,.2);
+  font-weight: 700; font-size: .9rem;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.pc-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.pc-chip:hover { border-color: rgba(124,92,255,.45); }
+.pc-chip.active {
+  border-color: transparent;
+  background: linear-gradient(135deg, rgba(124,92,255,.9), rgba(61,224,255,.45));
+  color: #fff;
+}
+
+/* Multi face slots */
+.face-slots {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.face-slot {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  background: rgba(0,0,0,.15);
+}
+.face-slot-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 8px; gap: 8px;
+}
+.face-slot-title { font-weight: 700; font-size: .9rem; }
+.face-slot-pos { font-size: .75rem; color: var(--accent2); }
+.face-slot .drop { min-height: 76px; }
+
 .advanced {
   margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line);
 }

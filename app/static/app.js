@@ -307,33 +307,6 @@
     btn.addEventListener("click", () => setMode(btn.dataset.mode));
   });
 
-  // Drops
-  document.querySelectorAll(".drop").forEach((zone) => {
-    const inputId = zone.dataset.input;
-    const input = $(inputId);
-    if (!input) return;
-    const nameEl = document.querySelector(`.file-name[data-for="${inputId}"]`);
-    const updateName = () => {
-      if (nameEl) nameEl.textContent = input.files?.[0]?.name || "아직 없음";
-    };
-    input.addEventListener("change", updateName);
-    zone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      zone.classList.add("over");
-    });
-    zone.addEventListener("dragleave", () => zone.classList.remove("over"));
-    zone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      zone.classList.remove("over");
-      const file = e.dataTransfer?.files?.[0];
-      if (!file) return;
-      const dt = new DataTransfer();
-      dt.items.add(file);
-      input.files = dt.files;
-      updateName();
-    });
-  });
-
   $("cScale")?.addEventListener("input", (e) => {
     $("scaleVal").textContent = e.target.value;
   });
@@ -458,39 +431,179 @@
     return getSelectedPlatform("fsPlatform");
   }
 
-  function getFaceTargetMode() {
-    const el = document.querySelector('input[name="fsTargetMode"]:checked');
-    return el?.value || "largest";
+  const SLOT_LABELS = [
+    { title: "인물 1", pos: "화면 왼쪽" },
+    { title: "인물 2", pos: "가운데 · 왼쪽에서 두 번째" },
+    { title: "인물 3", pos: "오른쪽 · 왼쪽에서 세 번째" },
+    { title: "인물 4", pos: "맨 오른쪽" },
+  ];
+
+  function getPersonCount() {
+    const el = document.querySelector('input[name="fsPersonCount"]:checked');
+    return Math.max(1, Math.min(4, parseInt(el?.value || "1", 10)));
   }
 
-  function bindFaceTargetCards() {
-    const hint = $("fsTargetHint");
-    const hints = {
-      largest:
-        "<strong>주인공만</strong> — 20초 영상에서 1명→2명→3명이 나와도, 매 프레임 " +
-        "<strong>가장 크게 보이는 얼굴 1명</strong>만 바꾼 사진으로 교체합니다. " +
-        "초별로 영상을 자를 필요 없습니다. 옆 사람은 그대로 둡니다.",
-      all:
-        "<strong>화면에 나온 전원</strong> — 같은 장면에 여러 명이 있으면 " +
-        "<strong>모두 같은 얼굴 사진</strong>으로 바꿉니다. " +
-        "사람마다 다른 얼굴을 쓰려면 아직 장면을 나눠 여러 번 작업해야 합니다.",
-    };
-    const sync = () => {
-      const mode = getFaceTargetMode();
-      document.querySelectorAll('input[name="fsTargetMode"]').forEach((r) => {
-        const card = r.closest(".q-card");
-        if (card) card.classList.toggle("active", r.checked);
+  function getSameFaceAll() {
+    return !!$("fsSameFaceAll")?.checked;
+  }
+
+  function renderFaceSlots() {
+    const n = getPersonCount();
+    const sameAll = getSameFaceAll();
+    const host = $("fsFaceSlots");
+    const guide = $("fsPersonGuide");
+    const slotGuide = $("fsSlotGuide");
+    const status = $("fsFaceStatus");
+    const sameStep = $("fsSameFaceStep");
+    if (!host) return;
+
+    // Show "same face for all" only when person count is 1 (toggle for multi is inverted UX)
+    // When n>=2, default is multi-slot. Optional: still show unify checkbox on n>=2
+    if (sameStep) {
+      sameStep.hidden = n < 2;
+    }
+
+    const need = sameAll && n >= 2 ? 1 : n;
+    if (guide) {
+      if (need === 1 && n === 1) {
+        guide.innerHTML =
+          "<strong>1명</strong>이면 얼굴 사진 <strong>1장</strong>만 올리면 됩니다. 영상 전체(20초 등)를 한 번에 처리합니다.";
+      } else if (sameAll) {
+        guide.innerHTML =
+          `인원 ${n}명이지만 <strong>같은 얼굴로 전원 통일</strong>합니다. 사진 <strong>1장</strong>만 올리세요.`;
+      } else {
+        guide.innerHTML =
+          `동시에 최대 <strong>${n}명</strong>이 나오면 → 얼굴 사진 <strong>${n}장</strong>을 올려 주세요. ` +
+          `순서: <strong>왼쪽 → 오른쪽</strong>. 초 단위로 영상을 자를 필요 없습니다.`;
+      }
+    }
+    if (slotGuide) {
+      slotGuide.innerHTML = sameAll
+        ? "한 장 사진이 화면에 잡히는 <strong>모든 얼굴</strong>에 적용됩니다."
+        : need === 1
+          ? "주인공(가장 크게 보이는 얼굴)에 적용됩니다."
+          : `사진 ${need}장 · 매 프레임 얼굴을 <strong>왼쪽→오른쪽</strong>으로 정렬해 인물 1·2·3…에 짝짓습니다.`;
+    }
+
+    // Preserve already selected files when re-rendering if count unchanged-ish
+    const prevFiles = [];
+    host.querySelectorAll('input[type="file"]').forEach((inp, i) => {
+      prevFiles[i] = inp.files?.[0] || null;
+    });
+
+    host.innerHTML = "";
+    const slotsToShow = need;
+    for (let i = 0; i < slotsToShow; i++) {
+      const meta = SLOT_LABELS[i] || { title: `인물 ${i + 1}`, pos: "" };
+      const wrap = document.createElement("div");
+      wrap.className = "face-slot";
+      const inputId = `fsFace${i}`;
+      wrap.innerHTML = `
+        <div class="face-slot-head">
+          <span class="face-slot-title">${sameAll ? "공통 얼굴 사진" : meta.title}</span>
+          <span class="face-slot-pos">${sameAll ? "전원 동일" : meta.pos}</span>
+        </div>
+        <label class="drop" data-input="${inputId}">
+          <input type="file" id="${inputId}" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+          <span class="drop-title">${sameAll ? "얼굴 사진 1장" : `사진 ${i + 1}장째 올리기`}</span>
+          <span class="file-name" data-for="${inputId}">아직 없음</span>
+        </label>
+      `;
+      host.appendChild(wrap);
+      const input = wrap.querySelector("input");
+      if (prevFiles[i]) {
+        const dt = new DataTransfer();
+        dt.items.add(prevFiles[i]);
+        input.files = dt.files;
+        const nameEl = wrap.querySelector(".file-name");
+        if (nameEl) nameEl.textContent = prevFiles[i].name;
+      }
+    }
+    bindDrops(host);
+    updateFaceSlotStatus();
+  }
+
+  function updateFaceSlotStatus() {
+    const status = $("fsFaceStatus");
+    if (!status) return;
+    const n = getPersonCount();
+    const sameAll = getSameFaceAll();
+    const need = sameAll && n >= 2 ? 1 : n;
+    let have = 0;
+    for (let i = 0; i < need; i++) {
+      if ($(`fsFace${i}`)?.files?.[0]) have += 1;
+    }
+    if (have >= need) {
+      status.textContent = sameAll
+        ? "준비 완료 · 사진 1장으로 전원 적용"
+        : `준비 완료 · ${have}/${need}장`;
+      status.className = "msg ok";
+    } else {
+      status.textContent = `사진 ${need}장 중 ${have}장 올렸습니다. ${need - have}장 더 올려 주세요.`;
+      status.className = "msg";
+    }
+  }
+
+  function bindDrops(root) {
+    const scope = root || document;
+    scope.querySelectorAll(".drop").forEach((zone) => {
+      if (zone.dataset.bound === "1") return;
+      zone.dataset.bound = "1";
+      const inputId = zone.dataset.input;
+      const input = $(inputId);
+      if (!input) return;
+      const nameEl = document.querySelector(`.file-name[data-for="${inputId}"]`);
+      const updateName = () => {
+        if (nameEl) nameEl.textContent = input.files?.[0]?.name || "아직 없음";
+        updateFaceSlotStatus();
+      };
+      input.addEventListener("change", updateName);
+      zone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        zone.classList.add("over");
       });
-      if (hint) hint.innerHTML = hints[mode] || hints.largest;
-    };
-    document.querySelectorAll('input[name="fsTargetMode"]').forEach((r) => {
-      r.addEventListener("change", sync);
-      r.closest(".q-card")?.addEventListener("click", () => {
-        r.checked = true;
-        sync();
+      zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+      zone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zone.classList.remove("over");
+        const file = e.dataTransfer?.files?.[0];
+        if (!file) return;
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        updateName();
       });
     });
-    sync();
+  }
+
+  function bindPersonCountUI() {
+    const syncChips = () => {
+      document.querySelectorAll('input[name="fsPersonCount"]').forEach((r) => {
+        r.closest(".pc-chip")?.classList.toggle("active", r.checked);
+      });
+      renderFaceSlots();
+    };
+    document.querySelectorAll('input[name="fsPersonCount"]').forEach((r) => {
+      r.addEventListener("change", syncChips);
+      r.closest(".pc-chip")?.addEventListener("click", () => {
+        r.checked = true;
+        syncChips();
+      });
+    });
+    $("fsSameFaceAll")?.addEventListener("change", () => renderFaceSlots());
+    syncChips();
+  }
+
+  function collectFaceFiles() {
+    const n = getPersonCount();
+    const sameAll = getSameFaceAll();
+    const need = sameAll && n >= 2 ? 1 : n;
+    const files = [];
+    for (let i = 0; i < need; i++) {
+      const f = $(`fsFace${i}`)?.files?.[0];
+      if (f) files.push(f);
+    }
+    return { files, need, personCount: n, sameAll };
   }
 
   function getComposePlatform() {
@@ -563,25 +676,38 @@
 
   $("runFaceSwap").addEventListener("click", () =>
     withBusy($("runFaceSwap"), async () => {
-      if (!$("fsVideo").files[0] || !$("fsFace").files[0]) {
-        throw new Error("영상과 얼굴 사진을 모두 올려 주세요");
+      if (!$("fsVideo").files[0]) throw new Error("영상을 올려 주세요");
+      const { files, need, personCount, sameAll } = collectFaceFiles();
+      if (files.length < need) {
+        throw new Error(
+          personCount >= 2 && !sameAll
+            ? `인물 ${personCount}명 → 얼굴 사진 ${need}장을 모두 올려 주세요. (지금 ${files.length}장)`
+            : "얼굴 사진을 올려 주세요"
+        );
       }
       if (!confirmIfNeeded("얼굴 바꾸기를 시작할까요?")) return;
       clearResultMedia();
       setProgress(0.02, "올리는 중…");
       const video_file = (await uploadFile($("fsVideo").files[0])).file;
-      const face_file = (await uploadFile($("fsFace").files[0])).file;
+      const face_files = [];
+      for (const f of files) {
+        face_files.push((await uploadFile(f)).file);
+      }
       const quality = getSelectedQuality();
-      const face_target_mode = getFaceTargetMode();
+      let face_target_mode = "largest";
+      if (sameAll && personCount >= 2) face_target_mode = "all";
+      else if (face_files.length >= 2) face_target_mode = "slots";
       const job = await api("/api/jobs", {
         method: "POST",
         json: {
           job_type: "face_swap",
           video_file,
-          face_file,
+          face_file: face_files[0],
+          face_files,
           quality,
           face_target_mode,
-          max_faces: 6,
+          person_count: personCount,
+          max_faces: Math.max(6, personCount),
         },
       });
       await pollJob(job.id);
@@ -666,7 +792,8 @@
       /* use fallback */
     }
     mountPlatformPickers();
-    bindFaceTargetCards();
+    bindDrops(document);
+    bindPersonCountUI();
 
     // Free open service: no token, open studio immediately
     if (pub && (pub.is_open_free || pub.needs_token === false)) {

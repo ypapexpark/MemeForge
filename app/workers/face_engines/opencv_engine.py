@@ -121,24 +121,52 @@ def _crop_face(path: Path, cascade: cv2.CascadeClassifier) -> np.ndarray:
     return img[y1:y2, x1:x2]
 
 
+def _collect_face_names(request: Dict[str, Any]) -> List[str]:
+    names: List[str] = []
+    raw_list = request.get("face_files")
+    if isinstance(raw_list, list):
+        for item in raw_list:
+            if item and isinstance(item, str):
+                names.append(item)
+    if not names and request.get("face_file"):
+        names.append(str(request["face_file"]))
+        for i in range(2, 9):
+            if request.get(f"face_file_{i}"):
+                names.append(str(request[f"face_file_{i}"]))
+    seen = set()
+    out: List[str] = []
+    for n in names:
+        if n not in seen:
+            seen.add(n)
+            out.append(n)
+    return out[:8]
+
+
 def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Dict[str, Any]:
     progress(0.03, "Draft engine · loading detectors…")
     video_name = request.get("video_file")
-    face_name = request.get("face_file")
-    target_mode = (request.get("face_target_mode") or "largest").strip().lower()
-    if target_mode in {"all", "everyone", "all_faces", "multi"}:
+    face_names = _collect_face_names(request)
+    n_id = len(face_names)
+    target_mode = (request.get("face_target_mode") or "").strip().lower()
+    if target_mode in {"slots", "by_position", "ltr", "multi_slot", "multi_identity"}:
+        target_mode = "slots"
+    elif target_mode in {"all", "everyone", "all_faces", "multi"}:
         target_mode = "all"
-    else:
+    elif target_mode in {"largest", "star", "main"}:
         target_mode = "largest"
-    max_faces = max(1, min(int(request.get("max_faces") or 6), 8))
-    if not video_name or not face_name:
-        raise ValueError("video_file and face_file are required for face_swap")
+    else:
+        target_mode = "slots" if n_id >= 2 else "largest"
+    max_faces = max(1, min(int(request.get("max_faces") or max(6, n_id or 1)), 8))
+    if not video_name or not face_names:
+        raise ValueError("video_file and at least one face photo are required for face_swap")
 
     video_path = resolve_under(settings.uploads_path, video_name)
-    face_path = resolve_under(settings.uploads_path, face_name)
     info = probe_video(video_path)
     cascade = _load_cascade()
-    face_crop = _crop_face(face_path, cascade)
+    face_crops = []
+    for i, fname in enumerate(face_names):
+        fpath = resolve_under(settings.uploads_path, fname)
+        face_crops.append(_crop_face(fpath, cascade))
 
     progress(0.08, "Opening video…")
     cap = cv2.VideoCapture(str(video_path))
@@ -171,15 +199,24 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
                 break
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             boxes = _detect_faces(gray, cascade)
-            if target_mode != "all":
-                boxes = boxes[:1]
-            else:
+            if target_mode == "slots":
+                # left → right by center x
+                boxes = sorted(boxes, key=lambda b: b[0] + b[2] / 2)[:max_faces]
+            elif target_mode == "all":
                 boxes = boxes[:max_faces]
+            else:
+                boxes = boxes[:1]
             if boxes:
                 miss = 0
                 faces_hit += 1
-                for box in boxes:
-                    frame = _blend_face(frame, face_crop, box)
+                for bi, box in enumerate(boxes):
+                    if target_mode == "slots":
+                        if bi >= len(face_crops):
+                            break
+                        crop = face_crops[bi]
+                    else:
+                        crop = face_crops[0]
+                    frame = _blend_face(frame, crop, box)
                     swaps_total += 1
             else:
                 miss += 1
@@ -220,6 +257,8 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         "frames": idx,
         "face_hit_rate": round(faces_hit / max(idx, 1), 3),
         "face_target_mode": target_mode,
+        "identity_count": len(face_crops),
+        "face_files": face_names,
         "swaps_total": swaps_total,
         "engine": "opencv_draft",
         "quality_tier": "draft",

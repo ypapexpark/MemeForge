@@ -84,25 +84,43 @@ def _largest_face(faces):
     return max(faces, key=_face_area)
 
 
+def _face_center_x(face) -> float:
+    return float((face.bbox[0] + face.bbox[2]) * 0.5)
+
+
+def _sort_faces_left_to_right(faces):
+    return sorted(faces, key=_face_center_x)
+
+
 def _select_targets(faces, mode: str, max_faces: int = 6):
     """
     face_target_mode:
       - largest: only the biggest face in the frame (default)
       - all: every detected face, same identity photo (up to max_faces)
+      - slots: faces sorted left→right, each maps to a different identity photo
     """
     if not faces:
         return []
     mode = (mode or "largest").lower()
+    if mode == "slots":
+        return _sort_faces_left_to_right(faces)[: max(1, max_faces)]
     ordered = sorted(faces, key=_face_area, reverse=True)
     if mode == "all":
         return ordered[: max(1, max_faces)]
     return [ordered[0]]
 
 
-def _normalize_target_mode(raw: Optional[str]) -> str:
-    m = (raw or "largest").strip().lower()
+def _normalize_target_mode(raw: Optional[str], num_identities: int = 1) -> str:
+    m = (raw or "").strip().lower()
+    if m in {"slots", "by_position", "ltr", "multi_slot", "multi_identity"}:
+        return "slots"
     if m in {"all", "everyone", "all_faces", "multi"}:
         return "all"
+    if m in {"largest", "star", "main"}:
+        return "largest"
+    # Auto: 2+ identity photos → left-to-right slots
+    if num_identities >= 2:
+        return "slots"
     return "largest"
 
 
@@ -119,23 +137,55 @@ def _load_source_face(analyzer, face_path: Path):
     return face, img
 
 
+def _collect_face_names(request: Dict[str, Any]) -> List[str]:
+    """Prefer face_files list; fall back to face_file / face_file_2…"""
+    names: List[str] = []
+    raw_list = request.get("face_files")
+    if isinstance(raw_list, list):
+        for item in raw_list:
+            if item and isinstance(item, str):
+                names.append(item)
+    if not names:
+        single = request.get("face_file")
+        if single:
+            names.append(str(single))
+        for i in range(2, 9):
+            key = f"face_file_{i}"
+            if request.get(key):
+                names.append(str(request[key]))
+    # de-dupe preserving order
+    seen = set()
+    out: List[str] = []
+    for n in names:
+        if n not in seen:
+            seen.add(n)
+            out.append(n)
+    return out[:8]
+
+
 def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Dict[str, Any]:
     progress(0.02, "Studio engine · loading face models…")
     video_name = request.get("video_file")
-    face_name = request.get("face_file")
-    target_mode = _normalize_target_mode(request.get("face_target_mode"))
-    max_faces = int(request.get("max_faces") or 6)
+    face_names = _collect_face_names(request)
+    max_faces = int(request.get("max_faces") or max(6, len(face_names) or 1))
     max_faces = max(1, min(max_faces, 8))
-    if not video_name or not face_name:
-        raise ValueError("video_file and face_file are required for face_swap")
+    target_mode = _normalize_target_mode(request.get("face_target_mode"), num_identities=len(face_names))
+    if not video_name or not face_names:
+        raise ValueError("video_file and at least one face photo are required for face_swap")
 
     video_path = resolve_under(settings.uploads_path, video_name)
-    face_path = resolve_under(settings.uploads_path, face_name)
     info = probe_video(video_path)
 
     analyzer = _get_analyzer(settings)
-    progress(0.08, "Loading identity from photo…")
-    source_face, _ = _load_source_face(analyzer, face_path)
+    progress(0.08, f"Loading {len(face_names)} identity photo(s)…")
+    source_faces = []
+    for i, fname in enumerate(face_names):
+        fpath = resolve_under(settings.uploads_path, fname)
+        try:
+            sf, _ = _load_source_face(analyzer, fpath)
+        except ValueError as e:
+            raise ValueError(f"인물 {i + 1} 사진: {e}") from e
+        source_faces.append(sf)
     swapper = _get_swapper(settings, progress)
 
     progress(0.12, "Opening video…")
@@ -196,11 +246,18 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
                 miss = 0
                 faces_hit += 1
                 max_faces_in_frame = max(max_faces_in_frame, len(targets))
-                # Swap each selected face with the same identity photo.
-                # When target_mode=all and 3 people appear, all three become that photo.
-                for target in targets:
+                # slots: left→right face i uses identity photo i
+                # all: every face uses identity 0
+                # largest: single biggest face uses identity 0
+                for ti, target in enumerate(targets):
+                    if target_mode == "slots":
+                        if ti >= len(source_faces):
+                            break  # extra people keep original face
+                        src = source_faces[ti]
+                    else:
+                        src = source_faces[0]
                     try:
-                        frame = swapper.get(frame, target, source_face, paste_back=True)
+                        frame = swapper.get(frame, target, src, paste_back=True)
                         swaps_total += 1
                     except Exception:
                         pass
@@ -216,7 +273,11 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
             idx += 1
             if written % 8 == 0:
                 denom = min(total, max_frames) if total > 0 else max_frames
-                mode_ko = "전원" if target_mode == "all" else "주인공만"
+                mode_ko = {
+                    "all": "전원·동일얼굴",
+                    "slots": f"좌→우 {len(source_faces)}인",
+                    "largest": "주인공만",
+                }.get(target_mode, target_mode)
                 progress(
                     0.15 + 0.7 * min(1.0, idx / max(denom, 1)),
                     f"얼굴 입히기({mode_ko})… {idx} · {export['title']}",
@@ -262,6 +323,8 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
         "platform": platform,
         "face_hit_rate": round(faces_hit / max(written, 1), 3),
         "face_target_mode": target_mode,
+        "identity_count": len(source_faces),
+        "face_files": face_names,
         "swaps_total": swaps_total,
         "max_faces_in_one_frame": max_faces_in_frame,
         "engine": "insightface_inswapper",
