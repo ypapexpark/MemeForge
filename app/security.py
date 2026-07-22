@@ -70,6 +70,34 @@ def constant_time_token_match(provided: str, expected: str) -> bool:
     return hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
 
 
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", "testclient"})
+
+
+def client_is_loopback(request: Request) -> bool:
+    """True only for direct loopback clients (not spoofable via Host header alone)."""
+    host = (request.client.host if request.client else "") or ""
+    return host in LOOPBACK_HOSTS
+
+
+def require_loopback_local(request: Request, settings: Settings) -> None:
+    """
+    Local Mac DX gate:
+    - server must bind loopback
+    - allow_local_bootstrap + personal_free
+    - client must be loopback
+    """
+    if not settings.local_bootstrap_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Local bootstrap disabled (bind 127.0.0.1 + personal_free + ALLOW_LOCAL_BOOTSTRAP).",
+        )
+    if not client_is_loopback(request):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Local bootstrap only allowed from this machine (loopback).",
+        )
+
+
 async def require_access(
     request: Request,
     x_access_token: Optional[str] = Header(default=None, alias="X-Access-Token"),

@@ -23,10 +23,13 @@ async def lifespan(app: FastAPI):
     from app.workers.face_engines import list_engines, resolve_engine_name
 
     print("=" * 60)
-    print(f"{settings.app_name} · high-fidelity studio · {settings.app_mode}")
+    print(f"{settings.app_name} · web-local-first · {settings.app_mode}")
     print(f"  URL:   http://{settings.host}:{settings.port}")
     print(f"  Token: {settings.app_access_token}")
-    print("  Send header X-Access-Token or paste token in the UI.")
+    if settings.local_bootstrap_enabled:
+        print("  Local bootstrap: ON (browser can auto-unlock on loopback)")
+    else:
+        print("  Local bootstrap: OFF — paste token in UI")
     print(f"  Image gen: {'ON' if settings.image_gen_enabled else 'OFF (placeholder)'}")
     print(f"  Face engines: {', '.join(list_engines())} · active={resolve_engine_name(settings)}")
     print(f"  Face quality: {settings.face_swap_quality}")
@@ -38,7 +41,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="MemeForge",
     description="High-fidelity photo/video studio · compose · identity transfer",
-    version="0.3.0",
+    version="0.3.1",
     lifespan=lifespan,
 )
 

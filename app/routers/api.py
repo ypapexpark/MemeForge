@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -12,6 +14,7 @@ from app.config import Settings, get_settings
 from app.security import (
     kind_for_ext,
     require_access,
+    require_loopback_local,
     resolve_under,
     safe_store_name,
     sanitize_original_filename,
@@ -53,9 +56,10 @@ async def health(settings: Settings = Depends(require_access)) -> Dict[str, Any]
 
 
 @router.get("/config/public")
-async def public_config() -> Dict[str, Any]:
+async def public_config(request: Request) -> Dict[str, Any]:
     """Non-sensitive bootstrap info (token still required for real work)."""
     from app.workers.face_engines import list_engines, resolve_engine_name
+    from app.security import client_is_loopback
 
     settings = get_settings()
     return {
@@ -63,6 +67,10 @@ async def public_config() -> Dict[str, Any]:
         "tagline": settings.app_tagline,
         "mode": settings.app_mode,
         "needs_token": True,
+        "local_bootstrap_available": bool(
+            settings.local_bootstrap_enabled and client_is_loopback(request)
+        ),
+        "platform_phase": "web_local_first",
         "image_gen_enabled": settings.image_gen_enabled,
         "face_engines": list_engines(),
         "face_engine_active": resolve_engine_name(settings),
@@ -71,6 +79,7 @@ async def public_config() -> Dict[str, Any]:
             "photo_video_compose",
             "image_gen",
             "pipeline",
+            "local_demo",
         ],
         "product_pillars": [
             "High-fidelity photo & video generation studio",
@@ -78,6 +87,72 @@ async def public_config() -> Dict[str, Any]:
             "Photoreal face identity transfer from still photo onto video",
         ],
     }
+
+
+@router.get("/local/bootstrap")
+async def local_bootstrap(request: Request) -> Dict[str, Any]:
+    """
+    Mac localhost DX only: return access token so the browser can unlock without
+    copy-pasting from the terminal.
+
+    Security: loopback bind + loopback client + personal_free + ALLOW_LOCAL_BOOTSTRAP.
+    Never enable this on a public bind address.
+    """
+    settings = get_settings()
+    require_loopback_local(request, settings)
+    return {
+        "ok": True,
+        "token": settings.app_access_token,
+        "mode": settings.app_mode,
+        "url": f"http://{settings.host}:{settings.port}",
+        "hint": "Token is only exposed on loopback personal_free. Do not bind 0.0.0.0 with this on.",
+    }
+
+
+@router.post("/local/demo/compose")
+async def local_demo_compose(
+    request: Request,
+    settings: Settings = Depends(require_access),
+) -> Dict[str, Any]:
+    """
+    One-click local smoke: ensure fixtures exist, copy into uploads, enqueue compose.
+    Requires normal access token (auto-unlocked via bootstrap on Mac).
+    """
+    # Extra guard: demo helpers stay local-only even if token leaked later.
+    require_loopback_local(request, settings)
+
+    from app.local_fixtures import ensure_fixtures
+
+    paths = ensure_fixtures(settings)
+    video_src = Path(paths["video"])
+    image_src = Path(paths["sticker"])
+
+    def _copy_fixture(src: Path) -> str:
+        ext = src.suffix.lower()
+        name = f"{uuid4().hex}{ext}"
+        dest = settings.uploads_path / name
+        shutil.copy2(src, dest)
+        validate_magic(dest, ext)
+        return name
+
+    video_file = _copy_fixture(video_src)
+    image_file = _copy_fixture(image_src)
+
+    try:
+        job = await jobs.enqueue_job(
+            "compose",
+            {
+                "video_file": video_file,
+                "image_file": image_file,
+                "subtitle": "MemeForge local demo",
+                "position": "top_right",
+                "overlay_scale": 0.28,
+                "quality": "studio",
+            },
+        )
+    except RuntimeError as e:
+        raise HTTPException(status_code=429, detail=str(e)) from e
+    return {"ok": True, "job": job, "fixtures": {"video": video_file, "image": image_file}}
 
 
 @router.post("/auth/check")

@@ -8,6 +8,7 @@
   const authPanel = $("authPanel");
 
   let pollTimer = null;
+  let activeJobId = null;
 
   function getToken() {
     return localStorage.getItem(TOKEN_KEY) || "";
@@ -52,6 +53,11 @@
     }
   }
 
+  function setCancelVisible(show) {
+    const btn = $("cancelJobBtn");
+    if (btn) btn.hidden = !show;
+  }
+
   function showResult(job) {
     const box = $("resultBox");
     const video = $("resultVideo");
@@ -63,7 +69,6 @@
       return;
     }
     box.hidden = false;
-    const authedUrl = url; // browser will need token — use blob fetch
     fetchBlob(url).then((blobUrl) => {
       const isImg = /\.(png|jpg|jpeg|webp)$/i.test(job.result.output_file || "");
       if (isImg) {
@@ -90,13 +95,6 @@
     if (!res.ok) throw new Error("file fetch failed");
     const blob = await res.blob();
     return URL.createObjectURL(blob);
-  }
-
-  let activeJobId = null;
-
-  function setCancelVisible(show) {
-    const btn = $("cancelJobBtn");
-    if (btn) btn.hidden = !show;
   }
 
   async function pollJob(id) {
@@ -162,7 +160,7 @@
         div.className = "job-item";
         const st =
           j.status === "succeeded" ? "ok" :
-          j.status === "failed" ? "bad" :
+          j.status === "failed" || j.status === "cancelled" ? "bad" :
           j.status === "running" || j.status === "queued" ? "run" : "";
         div.innerHTML = `<div class="t">${j.job_type}</div><div class="s ${st}">${j.status} · ${(j.progress * 100).toFixed(0)}%</div>`;
         div.onclick = () => pollJob(j.id);
@@ -173,35 +171,73 @@
     }
   }
 
-  async function unlock() {
-    const t = tokenInput.value.trim();
+  function applyHealth(h) {
+    authStatus.textContent = `해제됨 · mode=${h.mode} · face=${h.face_engine_active || "?"}`;
+    authStatus.className = "status ok";
+    studio.hidden = false;
+    authPanel.querySelector("h2").textContent = "Access (저장됨)";
+    $("modeBadge").textContent = h.mode;
+    const ib = $("imgBadge");
+    ib.textContent = h.image_gen_enabled ? "image gen ON" : "image gen placeholder";
+    ib.className = "badge" + (h.image_gen_enabled ? " ok" : " muted");
+    const eb = $("engineBadge");
+    if (eb) {
+      const eng = h.face_engine_active || "unknown";
+      eb.textContent = `face · ${eng}`;
+      eb.className = "badge" + (eng === "insightface" ? " ok" : " muted");
+    }
+    const demo = $("demoComposeBtn");
+    if (demo) {
+      demo.disabled = false;
+      $("demoHint").textContent = "샘플 영상+스티커로 compose 렌더를 바로 실행합니다.";
+    }
+    refreshJobs();
+  }
+
+  async function unlockWithToken(t, source) {
     if (!t) {
       authStatus.textContent = "토큰을 입력하세요.";
       authStatus.className = "status bad";
-      return;
+      return false;
     }
     setToken(t);
+    tokenInput.value = t;
     try {
       const h = await api("/api/health");
-      authStatus.textContent = `해제됨 · mode=${h.mode} · face=${h.face_engine_active || "?"}`;
-      authStatus.className = "status ok";
-      studio.hidden = false;
-      authPanel.querySelector("h2").textContent = "Access Token (저장됨)";
-      $("modeBadge").textContent = h.mode;
-      const ib = $("imgBadge");
-      ib.textContent = h.image_gen_enabled ? "image gen ON" : "image gen placeholder";
-      ib.className = "badge" + (h.image_gen_enabled ? " ok" : " muted");
-      const eb = $("engineBadge");
-      if (eb) {
-        const eng = h.face_engine_active || "unknown";
-        eb.textContent = `face · ${eng}`;
-        eb.className = "badge" + (eng === "insightface" ? " ok" : " muted");
+      applyHealth(h);
+      if (source === "bootstrap") {
+        authStatus.textContent += " · local auto-unlock";
       }
-      refreshJobs();
+      return true;
     } catch (e) {
       authStatus.textContent = e.message;
       authStatus.className = "status bad";
       studio.hidden = true;
+      return false;
+    }
+  }
+
+  async function unlock() {
+    return unlockWithToken(tokenInput.value.trim(), "manual");
+  }
+
+  async function tryLocalBootstrap() {
+    try {
+      const pub = await fetch("/api/config/public").then((r) => r.json());
+      if (pub.platform_phase) $("phaseBadge").textContent = pub.platform_phase;
+      if (!pub.local_bootstrap_available) {
+        $("authHelp").textContent = "자동 잠금해제 불가 — 터미널 토큰을 붙여넣으세요.";
+        return false;
+      }
+      const boot = await fetch("/api/local/bootstrap").then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.detail || r.statusText);
+        return data;
+      });
+      return unlockWithToken(boot.token, "bootstrap");
+    } catch (e) {
+      $("authHelp").textContent = "자동 잠금해제 실패 — 토큰을 수동 입력하세요.";
+      return false;
     }
   }
 
@@ -226,6 +262,39 @@
     $("scaleVal").textContent = e.target.value;
   });
 
+  // Drag & drop zones
+  document.querySelectorAll(".drop").forEach((zone) => {
+    const inputId = zone.dataset.input;
+    const input = $(inputId);
+    if (!input) return;
+
+    const nameEl = document.querySelector(`.file-name[data-for="${inputId}"]`);
+    const updateName = () => {
+      if (nameEl) nameEl.textContent = input.files?.[0]?.name || "선택 안 됨";
+    };
+    input.addEventListener("change", updateName);
+
+    zone.addEventListener("click", (e) => {
+      if (e.target === input) return;
+      input.click();
+    });
+    zone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      zone.classList.add("over");
+    });
+    zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+    zone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      zone.classList.remove("over");
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      updateName();
+    });
+  });
+
   $("saveTokenBtn").addEventListener("click", unlock);
   tokenInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") unlock();
@@ -243,6 +312,16 @@
       btn.disabled = false;
     }
   }
+
+  $("demoComposeBtn").addEventListener("click", () => withBusy($("demoComposeBtn"), async () => {
+    setProgress(0.05, "로컬 샘플 준비 중…");
+    // Switch to compose tab visually
+    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === "compose"));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-compose"));
+    const res = await api("/api/local/demo/compose", { method: "POST" });
+    setProgress(0.1, "데모 compose 작업 생성됨");
+    await pollJob(res.job.id);
+  }));
 
   $("runPipeline").addEventListener("click", () => withBusy($("runPipeline"), async () => {
     setProgress(0.02, "업로드 중…");
@@ -303,10 +382,14 @@
     await pollJob(job.id);
   }));
 
-  // Auto unlock if token saved
-  const saved = getToken();
-  if (saved) {
-    tokenInput.value = saved;
-    unlock();
-  }
+  // Boot: saved token → else local bootstrap
+  (async () => {
+    const saved = getToken();
+    if (saved) {
+      tokenInput.value = saved;
+      const ok = await unlockWithToken(saved, "saved");
+      if (ok) return;
+    }
+    await tryLocalBootstrap();
+  })();
 })();

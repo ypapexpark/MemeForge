@@ -34,11 +34,24 @@ class Settings(BaseSettings):
     # studio | balanced | draft
     face_swap_quality: str = "studio"
 
+    # Local Mac web DX: allow loopback-only bootstrap (token auto-fill).
+    # Forced OFF if host is not loopback (see is_loopback_bind).
+    allow_local_bootstrap: bool = True
+
     openai_api_key: str = ""
     openai_image_model: str = "gpt-image-1"
     image_gen_provider: str = "openai"
 
     data_dir: str = "data"
+
+    @property
+    def is_loopback_bind(self) -> bool:
+        h = (self.host or "").strip().lower()
+        return h in {"127.0.0.1", "localhost", "::1"}
+
+    @property
+    def local_bootstrap_enabled(self) -> bool:
+        return bool(self.allow_local_bootstrap and self.is_loopback_bind and self.app_mode == "personal_free")
 
     @property
     def root(self) -> Path:
@@ -68,6 +81,10 @@ class Settings(BaseSettings):
         return self.data_path / "models"
 
     @property
+    def fixtures_path(self) -> Path:
+        return self.data_path / "fixtures"
+
+    @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
 
@@ -79,6 +96,7 @@ class Settings(BaseSettings):
         self.uploads_path.mkdir(parents=True, exist_ok=True)
         self.outputs_path.mkdir(parents=True, exist_ok=True)
         self.models_path.mkdir(parents=True, exist_ok=True)
+        self.fixtures_path.mkdir(parents=True, exist_ok=True)
         self.data_path.mkdir(parents=True, exist_ok=True)
 
 

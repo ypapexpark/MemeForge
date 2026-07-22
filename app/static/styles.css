@@ -55,16 +55,55 @@ body { position: relative; overflow-x: hidden; }
 }
 .hero-text { margin: 0; color: var(--muted); line-height: 1.6; font-size: .92rem; }
 .hero-text strong { color: var(--text); font-weight: 600; }
-.pillars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.pillars li {
+.pillars, .roadmap { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pillars li, .roadmap li {
   display: flex; gap: 12px; align-items: center;
   padding: 12px 14px; border-radius: 14px;
   background: rgba(255,255,255,.03); border: 1px solid var(--line);
   font-size: .9rem; font-weight: 500;
 }
-.pillars span {
+.roadmap li { color: var(--muted); }
+.roadmap li.on {
+  color: var(--text);
+  border-color: rgba(124,92,255,.45);
+  background: rgba(124,92,255,.08);
+}
+.pillars span, .roadmap span {
   font-family: "Space Grotesk", sans-serif;
-  color: var(--accent-2); font-size: .78rem; min-width: 1.6rem;
+  color: var(--accent-2); font-size: .72rem; min-width: 2.4rem;
+  letter-spacing: .04em;
+}
+.hero-actions {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+  margin-top: 16px;
+}
+.hero-actions .help { margin: 0; max-width: 280px; }
+
+.drop {
+  position: relative;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: rgba(255,255,255,.02);
+  padding: 18px 14px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+  margin-bottom: 4px;
+}
+.drop:hover, .drop.over {
+  border-color: rgba(124,92,255,.65);
+  background: rgba(124,92,255,.08);
+}
+.drop p { margin: 0; color: var(--muted); font-size: .86rem; }
+.drop .file-name {
+  display: block; margin-top: 8px;
+  color: var(--accent-2); font-size: .78rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+}
+.drop input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer;
+  width: 100%; height: 100%;
 }
 
 .top, main, footer { position: relative; z-index: 1; }
