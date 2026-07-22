@@ -1,5 +1,6 @@
 (() => {
   const TOKEN_KEY = "memeforge_token";
+  const PREFS_KEY = "memeforge_prefs_v1";
   const $ = (id) => document.getElementById(id);
 
   let pollTimer = null;
@@ -10,6 +11,20 @@
   }
   function setToken(t) {
     localStorage.setItem(TOKEN_KEY, t);
+  }
+
+  function loadPrefs() {
+    try {
+      return JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {};
+    } catch {
+      return {};
+    }
+  }
+
+  function confirmIfNeeded(message) {
+    const prefs = loadPrefs();
+    if (!prefs.confirmStart) return true;
+    return window.confirm(message || "이 작업을 시작할까요?");
   }
 
   async function api(path, options = {}) {
@@ -429,8 +444,16 @@
   }
 
   function mountPlatformPickers() {
-    renderPlatformGrid("fsPlatformGrid", "fsPlatform", "fsQualityHint", "instagram");
-    renderPlatformGrid("cPlatformGrid", "cPlatform", "cQualityHint", "instagram");
+    const prefs = loadPrefs();
+    const def = prefs.defaultPlatform || "instagram";
+    renderPlatformGrid("fsPlatformGrid", "fsPlatform", "fsQualityHint", def);
+    renderPlatformGrid("cPlatformGrid", "cPlatform", "cQualityHint", def);
+
+    // Optional: expand advanced section by preference (one-shot open)
+    if (prefs.showAdvancedOpen) {
+      const adv = document.querySelector("details.advanced");
+      if (adv) adv.open = true;
+    }
   }
 
   document.querySelectorAll(".chip").forEach((chip) => {
@@ -475,6 +498,7 @@
 
   $("demoComposeBtn").addEventListener("click", () =>
     withBusy($("demoComposeBtn"), async () => {
+      if (!confirmIfNeeded("샘플 합성을 시작할까요?")) return;
       setMode("compose");
       setProgress(0.05, "샘플 준비 중…");
       clearResultMedia();
@@ -488,6 +512,7 @@
       if (!$("fsVideo").files[0] || !$("fsFace").files[0]) {
         throw new Error("영상과 얼굴 사진을 모두 올려 주세요");
       }
+      if (!confirmIfNeeded("얼굴 바꾸기를 시작할까요?")) return;
       clearResultMedia();
       setProgress(0.02, "올리는 중…");
       const video_file = (await uploadFile($("fsVideo").files[0])).file;
@@ -504,6 +529,7 @@
   $("runCompose").addEventListener("click", () =>
     withBusy($("runCompose"), async () => {
       if (!$("cVideo").files[0]) throw new Error("영상을 올려 주세요");
+      if (!confirmIfNeeded("사진 합성을 시작할까요?")) return;
       clearResultMedia();
       setProgress(0.02, "올리는 중…");
       const video_file = (await uploadFile($("cVideo").files[0])).file;
@@ -529,6 +555,7 @@
     withBusy($("runImageGen"), async () => {
       const prompt = $("igPrompt").value.trim();
       if (!prompt) throw new Error("설명을 입력해 주세요");
+      if (!confirmIfNeeded("이미지 생성을 시작할까요?")) return;
       clearResultMedia();
       setProgress(0.05, "생성 중…");
       const job = await api("/api/jobs", {
@@ -543,6 +570,7 @@
     withBusy($("runPipeline"), async () => {
       const command = $("pipeCommand").value.trim();
       if (!command) throw new Error("명령어를 입력해 주세요");
+      if (!confirmIfNeeded("파이프라인을 실행할까요?")) return;
       clearResultMedia();
       setProgress(0.02, "올리는 중…");
       let video_file = null,

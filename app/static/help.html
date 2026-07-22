@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>사용 안내 · MemeForge</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="bg"></div>
+
+  <header class="bar">
+    <a class="brand brand-link" href="/">
+      <div class="logo">MF</div>
+      <div>
+        <strong>MemeForge</strong>
+        <span class="sub">사용 안내</span>
+      </div>
+    </a>
+    <nav class="nav">
+      <a href="/" class="nav-link">스튜디오</a>
+      <a href="/help" class="nav-link active">사용 안내</a>
+      <a href="/settings" class="nav-link">설정</a>
+    </nav>
+  </header>
+
+  <main class="doc-page">
+    <header class="doc-hero card">
+      <p class="eyebrow">GUIDE</p>
+      <h1>MemeForge 사용 안내</h1>
+      <p class="lead">
+        맥북 브라우저에서 바로 쓰는 <strong>고화질 영상·사진 스튜디오</strong>입니다.
+        얼굴 바꾸기, 사진 합성, 이미지 생성을 한 곳에서 하고,
+        <strong>인스타·틱톡·유튜브</strong> 업로드 규격으로 저장합니다.
+      </p>
+    </header>
+
+    <section class="card doc-section" id="start">
+      <h2>1. 시작하기 (Mac)</h2>
+      <ol class="doc-steps">
+        <li>
+          <strong>서버 실행</strong>
+          <pre class="code">cd /Users/ghp/Projects/MemeForge
+./scripts/dev.sh</pre>
+        </li>
+        <li>
+          <strong>브라우저</strong> — 보통 <code>http://127.0.0.1:8790</code> 이 자동으로 열립니다.
+        </li>
+        <li>
+          <strong>잠금 해제</strong> — 같은 Mac에서는 토큰이 자동으로 채워집니다.
+          안 되면 터미널에 나온 Token을 붙여넣으세요.
+        </li>
+        <li>
+          상단 <strong>샘플 체험</strong>으로 합성이 되는지 먼저 확인해도 됩니다.
+        </li>
+      </ol>
+    </section>
+
+    <section class="card doc-section" id="pages">
+      <h2>2. 화면 구성</h2>
+      <div class="doc-grid">
+        <div class="doc-tile">
+          <h3>스튜디오</h3>
+          <p>실제 작업 공간. 작업을 고르고 파일을 올린 뒤 결과를 받습니다.</p>
+          <a href="/" class="btn secondary">스튜디오 열기</a>
+        </div>
+        <div class="doc-tile">
+          <h3>사용 안내</h3>
+          <p>지금 보고 있는 페이지. 기능·플랫폼 규격·주의사항을 설명합니다.</p>
+        </div>
+        <div class="doc-tile">
+          <h3>설정</h3>
+          <p>기본 플랫폼, 표시 옵션 등 브라우저 설정과 서버 상태를 확인합니다.</p>
+          <a href="/settings" class="btn secondary">설정 열기</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card doc-section" id="modes">
+      <h2>3. 세 가지 작업</h2>
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th>작업</th>
+            <th>하는 일</th>
+            <th>필요한 것</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>얼굴 바꾸기</strong></td>
+            <td>사진 속 얼굴을 영상 인물에 사실적으로 입힙니다.</td>
+            <td>원본 영상 + 얼굴 사진 + 플랫폼</td>
+          </tr>
+          <tr>
+            <td><strong>사진 합성</strong></td>
+            <td>영상 위에 사진·자막을 올립니다.</td>
+            <td>영상 (+ 사진/자막 선택) + 플랫폼</td>
+          </tr>
+          <tr>
+            <td><strong>이미지 만들기</strong></td>
+            <td>글로 이미지를 생성합니다. (API 키 없으면 미리보기 이미지)</td>
+            <td>설명 문장</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="tip">
+        <strong>고급 · 한 줄로 여러 작업</strong>은 스튜디오 하단에서 펼칠 수 있습니다.
+        예: “얼굴 바꿔주고 자막 FINAL CUT”.
+      </p>
+    </section>
+
+    <section class="card doc-section" id="flow">
+      <h2>4. 기본 사용 순서</h2>
+      <ol class="doc-steps num">
+        <li>위 카드에서 작업 선택 (얼굴 바꾸기 / 사진 합성 / 이미지 만들기)</li>
+        <li>① 파일 올리기 (드래그 앤 드롭 가능)</li>
+        <li>플랫폼 선택 — 결과가 그 SNS 규격으로만 저장됩니다</li>
+        <li><strong>시작</strong> 버튼 → 오른쪽에서 진행률·결과 확인</li>
+        <li><strong>다운로드</strong> 후 인스타/틱톡/유튜브에 업로드</li>
+      </ol>
+    </section>
+
+    <section class="card doc-section" id="platforms">
+      <h2>5. 플랫폼 화질 (업로드 최적화)</h2>
+      <p class="lead">결과는 “임의 화질”이 아니라, 고른 플랫폼 권장 규격으로 맞춰집니다.</p>
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th>플랫폼</th>
+            <th>해상도</th>
+            <th>비율</th>
+            <th>용도</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Instagram</strong></td>
+            <td>1080×1920</td>
+            <td>9:16 세로</td>
+            <td>릴스 · 스토리 · 세로 피드</td>
+          </tr>
+          <tr>
+            <td><strong>TikTok</strong></td>
+            <td>1080×1920</td>
+            <td>9:16 세로</td>
+            <td>틱톡</td>
+          </tr>
+          <tr>
+            <td><strong>YouTube Shorts</strong></td>
+            <td>1080×1920</td>
+            <td>9:16 세로</td>
+            <td>쇼츠</td>
+          </tr>
+          <tr>
+            <td><strong>YouTube</strong></td>
+            <td>1920×1080</td>
+            <td>16:9 가로</td>
+            <td>일반 가로 업로드</td>
+          </tr>
+        </tbody>
+      </table>
+      <ul class="doc-list">
+        <li>화면을 꽉 채우도록 <strong>가운데 크롭</strong>합니다. (위·아래 또는 좌·우가 잘릴 수 있음)</li>
+        <li>최대 약 <strong>30fps</strong>, H.264, 오디오 AAC</li>
+        <li>앱에 올리면 SNS가 한 번 더 압축하므로, 여기 규격이 가장 무난합니다</li>
+      </ul>
+    </section>
+
+    <section class="card doc-section" id="tips">
+      <h2>6. 좋은 결과 팁</h2>
+      <ul class="doc-list">
+        <li><strong>얼굴 사진:</strong> 정면, 밝은 조명, 고해상 (가능하면 얼굴이 크게 나오게)</li>
+        <li><strong>영상:</strong> 가능하면 세로·고해상 원본. 가리면(손·모자) 티가 날 수 있음</li>
+        <li><strong>첫 얼굴 작업:</strong> 모델 다운로드(~500MB)가 한 번 필요할 수 있음</li>
+        <li><strong>시간:</strong> 영상 길이와 CPU에 따라 수십 초~수 분 걸릴 수 있음</li>
+      </ul>
+    </section>
+
+    <section class="card doc-section" id="safety">
+      <h2>7. 보안 · 주의</h2>
+      <ul class="doc-list">
+        <li>기본은 <code>127.0.0.1</code> 로컬 전용. 외부 공개 시 별도 보안 설계 필요</li>
+        <li>접속 토큰 없는 API 요청은 거부됩니다</li>
+        <li><strong>본인·동의된 얼굴만</strong> 사용하세요. 유명인 무단 합성은 법적 리스크가 큽니다</li>
+        <li>서버 비밀키·OpenAI 키는 브라우저에 넣지 말고 <code>.env</code>에만 둡니다 → <a href="/settings">설정</a> 참고</li>
+      </ul>
+    </section>
+
+    <section class="card doc-section" id="trouble">
+      <h2>8. 문제 해결</h2>
+      <table class="doc-table">
+        <thead>
+          <tr><th>증상</th><th>확인</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>페이지가 안 열림</td>
+            <td><code>./scripts/dev.sh</code> 실행 여부, 포트 8790</td>
+          </tr>
+          <tr>
+            <td>잠금 해제 실패</td>
+            <td>터미널 Token 다시 붙여넣기 · <a href="/settings">설정</a>에서 토큰 초기화</td>
+          </tr>
+          <tr>
+            <td>얼굴을 못 찾음</td>
+            <td>더 정면·밝은 얼굴 사진, 영상 속 얼굴 크기 확인</td>
+          </tr>
+          <tr>
+            <td>ffmpeg 오류</td>
+            <td><code>./scripts/doctor.sh</code> · <code>brew install ffmpeg</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <p class="doc-footer">
+      <a href="/" class="btn primary">스튜디오로 돌아가기</a>
+      <a href="/settings" class="btn secondary">설정 보기</a>
+    </p>
+  </main>
+
+  <footer class="foot">MemeForge · 사용 안내</footer>
+</body>
+</html>

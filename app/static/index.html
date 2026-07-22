@@ -12,15 +12,20 @@
 <body>
   <div class="bg"></div>
 
-  <!-- Top bar: brand only + tiny status -->
+  <!-- Top bar -->
   <header class="bar">
-    <div class="brand">
+    <a class="brand brand-link" href="/">
       <div class="logo">MF</div>
       <div>
         <strong>MemeForge</strong>
         <span class="sub">영상 · 사진 스튜디오</span>
       </div>
-    </div>
+    </a>
+    <nav class="nav">
+      <a href="/" class="nav-link active">스튜디오</a>
+      <a href="/help" class="nav-link">사용 안내</a>
+      <a href="/settings" class="nav-link">설정</a>
+    </nav>
     <div class="bar-right">
       <span id="statusPill" class="pill">연결 중…</span>
       <button type="button" id="demoComposeBtn" class="linkish" disabled>샘플 체험</button>
