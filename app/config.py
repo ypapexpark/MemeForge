@@ -19,6 +19,8 @@ class Settings(BaseSettings):
 
     app_mode: Literal["personal_free", "commercial_credits"] = "personal_free"
     app_access_token: str = ""
+    app_name: str = "MemeForge"
+    app_tagline: str = "High-fidelity photo & video studio"
     host: str = "127.0.0.1"
     port: int = 8790
 
@@ -26,6 +28,11 @@ class Settings(BaseSettings):
     max_video_seconds: int = 60
     max_concurrent_jobs: int = 1
     rate_limit_per_minute: int = 30
+
+    # Face identity: auto | insightface | opencv
+    face_swap_engine: str = "auto"
+    # studio | balanced | draft
+    face_swap_quality: str = "studio"
 
     openai_api_key: str = ""
     openai_image_model: str = "gpt-image-1"
@@ -57,6 +64,10 @@ class Settings(BaseSettings):
         return self.data_path / "jobs.db"
 
     @property
+    def models_path(self) -> Path:
+        return self.data_path / "models"
+
+    @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
 
@@ -67,6 +78,7 @@ class Settings(BaseSettings):
     def ensure_dirs(self) -> None:
         self.uploads_path.mkdir(parents=True, exist_ok=True)
         self.outputs_path.mkdir(parents=True, exist_ok=True)
+        self.models_path.mkdir(parents=True, exist_ok=True)
         self.data_path.mkdir(parents=True, exist_ok=True)
 
 

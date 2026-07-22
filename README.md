@@ -1,73 +1,77 @@
 # MemeForge (밈포지)
 
-웃긴 얼굴 합성 · 사진/영상 합성 · 자연어 파이프라인을 위한 **독립 웹 스튜디오**.
+**고화질 사진·영상 생성 · 합성 편집 · 사실적 얼굴 아이덴티티 전송** 웹 스튜디오.
 
-> **이 프로젝트는 단독 저장소입니다.** GodOfTrading / LinguaFlow 등과 코드를 섞지 마세요.  
-> 설계 원문: [`DESIGN.md`](./DESIGN.md) · 보안: [`SECURITY.md`](./SECURITY.md)
+Higgsfield류 **고품질 생성/편집** 제품을 목표로 하며, 세 기둥이 기본입니다.
+
+1. 고품질 영상/사진 생성  
+2. 사진 + 동영상 합성  
+3. 사진 얼굴을 영상에 **사실적으로** 입히기 (InsightFace studio engine)
+
+> 독립 저장소: GodOfTrading / LinguaFlow 등과 코드를 섞지 마세요.  
+> 설계: [`DESIGN.md`](./DESIGN.md) · 보안: [`SECURITY.md`](./SECURITY.md)
 
 | | |
 |---|---|
-| **이름** | MemeForge (영) / 밈포지 (한) |
-| **모드** | `personal_free` (지금) → `commercial_credits` (나중) |
-| **기본 URL** | http://127.0.0.1:8790 |
-| **버전** | 0.2 |
+| **버전** | 0.3 |
+| **모드** | `personal_free` (지금) |
+| **URL** | http://127.0.0.1:8790 |
+| **Face engine** | `insightface` (기본) → 실패 시 `opencv` draft |
 
-## 이전 대화와의 관계
+## 역할 (이 창 기본)
 
-네 — **MemeForge는 직전 Grok 세션에서 설계·스캐폴딩한 그 프로젝트**입니다.  
-(당시 작업 폴더는 `GodOfTrading`이었지만, 결과물은 처음부터 `~/Projects/MemeForge` 별도 디렉터리에 생성됨.)
+모든 변경은 아래 관점을 동시에 만족해야 합니다.
 
-## 기능
-
-| Job | 설명 |
-|---|---|
-| `face_swap` | 영상에 얼굴 사진 합성 (OpenCV Haar + seamlessClone + LAB 색 보정, 밈 품질) |
-| `compose` | 이미지 오버레이 + 자막 (FFmpeg) |
-| `image_gen` | 자연어 이미지 생성 (OpenAI 키 있으면 실생성, 없으면 플레이스홀더) |
-| `pipeline` | 명령어 파싱 후 위 작업 체이닝 |
-
-## 보안 (day-1)
-
-- 모든 작업 API: `X-Access-Token` 필수 (constant-time 비교)
-- 업로드: 확장자 allowlist + magic-byte 검증 + 크기 제한
-- 파일 접근: basename only (path traversal 차단)
-- FFmpeg/subprocess: `shell=False`, argv 리스트만
-- CORS: 이 앱 bind 포트 localhost만
-- API 키: 서버 `.env` only
-- Rate limit + job 취소 API
+- **UI/UX 디자이너** — 결과 중심 스튜디오 UX, 품질 티어 정직 노출  
+- **풀스택** — FastAPI + static UI + worker 파이프라인  
+- **시큐리티 엔지니어** — 토큰, 업로드 검증, 모델 allowlist, path/shell 안전
 
 ## 빠른 시작
 
 ```bash
 cd /Users/ghp/Projects/MemeForge
 ./scripts/run.sh
-# 브라우저: http://127.0.0.1:8790
-# 터미널에 출력된 Token 을 UI에 붙여넣기
+# http://127.0.0.1:8790  · 터미널 Token 붙여넣기
 ```
 
-스모크 (서버 켠 다른 터미널):
+최초 아이덴티티 렌더 시 `buffalo_l` + `inswapper_128.onnx` 가  
+`data/models/` 로 자동 다운로드됩니다 (수 백 MB, 1회).
 
 ```bash
-./scripts/smoke_test.sh
+./scripts/smoke_test.sh   # compose 경로 스모크
 ```
 
 ## 환경 변수
 
 `.env.example` 참고.
 
-- `APP_ACCESS_TOKEN` — UI/API 공통 비밀
-- `OPENAI_API_KEY` — 있으면 실 이미지 생성
-- `PORT` — 기본 `8790` (다른 로컬 앱과 분리)
-- `MAX_VIDEO_SECONDS` — 기본 60
-- `MAX_UPLOAD_MB` — 기본 80
+| 변수 | 설명 |
+|---|---|
+| `APP_ACCESS_TOKEN` | UI/API 비밀 |
+| `FACE_SWAP_ENGINE` | `auto` \| `insightface` \| `opencv` |
+| `FACE_SWAP_QUALITY` | `studio` \| `balanced` \| `draft` |
+| `OPENAI_API_KEY` | 있으면 실 이미지 생성 |
+| `PORT` | 기본 `8790` |
 
-## 품질 로드맵
+## API (요약)
 
-1. **지금**: OpenCV 밈급 페이스스왑 + 색 보정 + FFmpeg 합성  
-2. **다음**: InsightFace / FaceFusion 엔진을 같은 `face_swap` job 뒤에 교체  
-3. **상용**: 유저 계정 + credits ledger + 결제
+- `POST /api/upload`
+- `POST /api/jobs` — `face_swap` \| `compose` \| `image_gen` \| `pipeline`
+- `POST /api/jobs/{id}/cancel`
+- `GET /api/health` — active face engine 포함
+
+`face_swap` body 예:
+
+```json
+{
+  "job_type": "face_swap",
+  "video_file": "….mp4",
+  "face_file": "….jpg",
+  "quality": "studio"
+}
+```
 
 ## 법적 메모
 
-본인·동의된 얼굴 콘텐츠용으로 설계하세요.  
+본인·동의된 얼굴만 사용하세요.  
 유명인 무단 사칭 합성·배포는 초상권/딥페이크 리스크가 큽니다.

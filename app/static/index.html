@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MemeForge · 웃긴 합성 스튜디오</title>
+  <title>MemeForge · High-Fidelity Studio</title>
   <link rel="stylesheet" href="/static/styles.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,19 +16,38 @@
       <div class="logo">MF</div>
       <div>
         <h1>MemeForge</h1>
-        <p class="tag">personal free · 웃긴 얼굴 합성 / 사진·영상 합성 / 자연어 파이프라인</p>
+        <p class="tag">고화질 사진·영상 생성 · 합성 편집 · 사실적 얼굴 아이덴티티 전송</p>
       </div>
     </div>
     <div class="top-meta">
       <span id="modeBadge" class="badge">personal_free</span>
+      <span id="engineBadge" class="badge muted">face engine …</span>
       <span id="imgBadge" class="badge muted">image gen …</span>
     </div>
   </header>
 
+  <section class="hero panel">
+    <div class="hero-copy">
+      <p class="eyebrow">STUDIO BRIEF</p>
+      <h2>Higgsfield급 품질을 목표로 하는 웹 영상·사진 스튜디오</h2>
+      <p class="hero-text">
+        기본 제품 축은 세 가지입니다.
+        <strong>고품질 생성</strong>,
+        <strong>사진↔영상 합성 편집</strong>,
+        그리고 인물 사진의 얼굴을 영상에 <strong>사실적으로 입히는 아이덴티티 전송</strong>.
+      </p>
+    </div>
+    <ul class="pillars">
+      <li><span>01</span> Photo · Video Generation</li>
+      <li><span>02</span> Photo + Video Compose</li>
+      <li><span>03</span> Photoreal Face Identity</li>
+    </ul>
+  </section>
+
   <main class="layout">
     <section class="panel auth-panel" id="authPanel">
       <h2>Access Token</h2>
-      <p class="help">서버 시작 시 터미널에 출력된 토큰을 붙여넣으세요. API 키는 서버에만 둡니다.</p>
+      <p class="help">서버 시작 시 터미널에 출력된 토큰을 붙여넣으세요. API 키·모델은 서버에만 둡니다.</p>
       <div class="row">
         <input id="tokenInput" type="password" placeholder="X-Access-Token" autocomplete="off" />
         <button id="saveTokenBtn" class="btn primary">잠금 해제</button>
@@ -38,67 +57,50 @@
 
     <section class="panel" id="studio" hidden>
       <div class="tabs">
-        <button class="tab active" data-tab="pipeline">자연어 파이프라인</button>
-        <button class="tab" data-tab="faceswap">얼굴 합성</button>
-        <button class="tab" data-tab="compose">사진+영상 합성</button>
+        <button class="tab active" data-tab="identity">아이덴티티 전송</button>
+        <button class="tab" data-tab="compose">사진 + 영상 합성</button>
         <button class="tab" data-tab="imagegen">이미지 생성</button>
+        <button class="tab" data-tab="pipeline">자연어 디렉터</button>
       </div>
 
-      <!-- Pipeline -->
-      <div class="tab-panel active" id="tab-pipeline">
+      <!-- Identity transfer (core #3) -->
+      <div class="tab-panel active" id="tab-identity">
         <div class="grid-2">
           <div>
-            <label>원본 영상</label>
-            <input type="file" id="pipeVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
-            <label>얼굴 사진 (선택)</label>
-            <input type="file" id="pipeFace" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
-            <label>추가 이미지 (선택)</label>
-            <input type="file" id="pipeImage" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
-          </div>
-          <div>
-            <label>명령어</label>
-            <textarea id="pipeCommand" rows="6" placeholder="예) 얼굴 바꿔주고, 왕관 이미지 만들어서 오른쪽 위에 올려. 자막: 실화냐"></textarea>
-            <div class="chips">
-              <button type="button" class="chip" data-fill="얼굴 바꿔줘">얼굴 바꿔줘</button>
-              <button type="button" class="chip" data-fill="이미지 만들어서 오른쪽 위에 붙여줘">이미지 붙여줘</button>
-              <button type="button" class="chip" data-fill="자막: 실화냐">자막 실화냐</button>
-            </div>
-            <button id="runPipeline" class="btn primary wide">파이프라인 실행</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Face swap -->
-      <div class="tab-panel" id="tab-faceswap">
-        <div class="grid-2">
-          <div>
-            <label>원본 영상</label>
+            <label>원본 영상 (대상)</label>
             <input type="file" id="fsVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
-            <label>바꿀 얼굴 사진</label>
+            <label>아이덴티티 사진 (입힐 얼굴)</label>
             <input type="file" id="fsFace" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+            <label>품질 티어</label>
+            <select id="fsQuality">
+              <option value="studio" selected>Studio · 최고 품질 (권장)</option>
+              <option value="balanced">Balanced · 품질/속도 균형</option>
+              <option value="draft">Draft · 빠른 프리뷰</option>
+            </select>
           </div>
           <div class="hint-box">
-            <h3>팁</h3>
+            <h3>사실적 전송 가이드</h3>
             <ul>
-              <li>정면·밝은 얼굴 사진이 제일 잘 됩니다</li>
-              <li>지금은 밈 품질 CPU 엔진 (OpenCV)</li>
-              <li>나중에 InsightFace로 교체 가능</li>
+              <li>정면·고해상·균일 조명 얼굴 사진이 핵심입니다</li>
+              <li>Studio 엔진: InsightFace + inswapper (ONNX)</li>
+              <li>모델은 최초 1회 <code>data/models</code>에 다운로드됩니다</li>
+              <li>본인·동의된 얼굴만 사용하세요 (초상권·딥페이크 리스크)</li>
             </ul>
-            <button id="runFaceSwap" class="btn primary wide">얼굴 합성 시작</button>
+            <button id="runFaceSwap" class="btn primary wide">사실적 얼굴 입히기</button>
           </div>
         </div>
       </div>
 
-      <!-- Compose -->
+      <!-- Compose (core #2) -->
       <div class="tab-panel" id="tab-compose">
         <div class="grid-2">
           <div>
             <label>원본 영상</label>
             <input type="file" id="cVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
-            <label>올릴 이미지 (선택)</label>
+            <label>합성할 사진 / 그래픽</label>
             <input type="file" id="cImage" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
-            <label>자막</label>
-            <input type="text" id="cSubtitle" placeholder="예능 자막" maxlength="80" />
+            <label>자막 (선택)</label>
+            <input type="text" id="cSubtitle" placeholder="고화질 합성 자막" maxlength="80" />
             <label>위치</label>
             <select id="cPosition">
               <option value="top_right">오른쪽 위</option>
@@ -110,24 +112,49 @@
             <label>오버레이 크기 <span id="scaleVal">0.28</span></label>
             <input type="range" id="cScale" min="0.1" max="0.7" step="0.01" value="0.28" />
           </div>
-          <div>
-            <button id="runCompose" class="btn primary wide">합성 시작</button>
-            <p class="help">FFmpeg 기반. 원가 낮고 안정적 — personal free에 최적.</p>
+          <div class="hint-box">
+            <h3>사진 + 영상 합성</h3>
+            <p class="help">기본 편집 축 중 하나. FFmpeg 기반 레이어 합성으로 사진·그래픽·자막을 영상에 얹습니다. 이후 트래킹/마스크 합성으로 확장합니다.</p>
+            <button id="runCompose" class="btn primary wide">고화질 합성 시작</button>
           </div>
         </div>
       </div>
 
-      <!-- Image gen -->
+      <!-- Image gen (core #1) -->
       <div class="tab-panel" id="tab-imagegen">
-        <label>프롬프트</label>
-        <textarea id="igPrompt" rows="4" placeholder="황금 왕관을 쓴 웃긴 고양이, 밈 스티커 스타일"></textarea>
+        <label>생성 프롬프트</label>
+        <textarea id="igPrompt" rows="4" placeholder="시네마틱 조명, 85mm, 초고해상 인물 사진, 자연스러운 피부 질감"></textarea>
         <button id="runImageGen" class="btn primary wide">이미지 생성</button>
-        <p class="help">OPENAI_API_KEY가 없으면 로컬 플레이스홀더 이미지를 만듭니다.</p>
+        <p class="help">OPENAI_API_KEY가 있으면 실생성, 없으면 로컬 플레이스홀더. 생성 결과는 합성/아이덴티티 입력으로 재사용할 수 있습니다.</p>
+      </div>
+
+      <!-- Pipeline director -->
+      <div class="tab-panel" id="tab-pipeline">
+        <div class="grid-2">
+          <div>
+            <label>원본 영상</label>
+            <input type="file" id="pipeVideo" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" />
+            <label>아이덴티티 사진 (선택)</label>
+            <input type="file" id="pipeFace" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+            <label>추가 이미지 (선택)</label>
+            <input type="file" id="pipeImage" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+          </div>
+          <div>
+            <label>디렉터 명령</label>
+            <textarea id="pipeCommand" rows="6" placeholder="예) 이 얼굴로 바꿔서 사실적으로 입히고, 오른쪽 위에 로고 이미지 올려. 자막: FINAL CUT"></textarea>
+            <div class="chips">
+              <button type="button" class="chip" data-fill="얼굴을 사실적으로 바꿔줘">아이덴티티 전송</button>
+              <button type="button" class="chip" data-fill="이미지 만들어서 오른쪽 위에 합성해줘">생성+합성</button>
+              <button type="button" class="chip" data-fill="자막: FINAL CUT">자막</button>
+            </div>
+            <button id="runPipeline" class="btn primary wide">파이프라인 실행</button>
+          </div>
+        </div>
       </div>
 
       <div class="job-box">
         <div class="job-head">
-          <h3>작업 상태</h3>
+          <h3>렌더 상태</h3>
           <span id="jobId" class="mono"></span>
           <button id="cancelJobBtn" class="btn secondary small" type="button" hidden>취소</button>
         </div>
@@ -137,7 +164,7 @@
       </div>
 
       <div class="result-box" id="resultBox" hidden>
-        <h3>결과</h3>
+        <h3>결과 프리뷰</h3>
         <video id="resultVideo" controls playsinline></video>
         <img id="resultImage" alt="result" hidden />
         <a id="downloadLink" class="btn secondary" download>다운로드</a>
@@ -145,23 +172,23 @@
     </section>
 
     <aside class="panel side">
-      <h2>보안 · 비용</h2>
+      <h2>보안 · 품질 정책</h2>
       <ul class="secure-list">
-        <li>토큰 없는 요청 거부</li>
+        <li>토큰 없는 요청 거부 (constant-time)</li>
         <li>업로드 확장자 + magic bytes 검증</li>
-        <li>경로 Traversal 차단 (basename only)</li>
-        <li>FFmpeg는 shell=False argv 실행</li>
-        <li>API 키는 서버 .env 전용</li>
-        <li>지금은 <strong>크레딧 차감 없음</strong></li>
-        <li>job마다 estimated_cost_units 기록 (상용화 대비)</li>
+        <li>모델 다운로드는 allowlist URL만</li>
+        <li>경로 Traversal 차단 · FFmpeg shell=False</li>
+        <li>API 키·ONNX 모델은 서버 측만</li>
+        <li>유명인 무단 사칭 합성 비권장</li>
+        <li>personal_free: 크레딧 차감 없음</li>
       </ul>
-      <h2>최근 작업</h2>
+      <h2>최근 렌더</h2>
       <div id="jobList" class="job-list"></div>
     </aside>
   </main>
 
   <footer>
-    MemeForge v0.2 · 독립 프로젝트 · personal_free · 상용화 시 commercial_credits
+    MemeForge v0.3 · High-fidelity studio · Identity · Compose · Generation
   </footer>
   <script src="/static/app.js"></script>
 </body>

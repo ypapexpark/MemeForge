@@ -1,1 +1,1 @@
-"""MemeForge — personal-free meme video studio."""
+"""MemeForge — high-fidelity photo & video studio (identity transfer · compose · gen)."""

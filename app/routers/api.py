@@ -31,29 +31,52 @@ class JobCreateBody(BaseModel):
     subtitle: Optional[str] = None
     position: Optional[str] = "top_right"
     overlay_scale: Optional[float] = 0.28
+    # studio | balanced | draft — face identity quality tier
+    quality: Optional[str] = Field(default="studio", pattern="^(studio|balanced|draft)$")
 
 
 @router.get("/health")
 async def health(settings: Settings = Depends(require_access)) -> Dict[str, Any]:
+    from app.workers.face_engines import list_engines, resolve_engine_name
+
     return {
         "ok": True,
+        "app": settings.app_name,
         "mode": settings.app_mode,
         "image_gen_enabled": settings.image_gen_enabled,
         "max_upload_mb": settings.max_upload_mb,
         "max_video_seconds": settings.max_video_seconds,
+        "face_engines": list_engines(),
+        "face_engine_active": resolve_engine_name(settings),
+        "face_swap_quality": settings.face_swap_quality,
     }
 
 
 @router.get("/config/public")
 async def public_config() -> Dict[str, Any]:
     """Non-sensitive bootstrap info (token still required for real work)."""
+    from app.workers.face_engines import list_engines, resolve_engine_name
+
     settings = get_settings()
     return {
-        "app": "MemeForge",
+        "app": settings.app_name,
+        "tagline": settings.app_tagline,
         "mode": settings.app_mode,
         "needs_token": True,
         "image_gen_enabled": settings.image_gen_enabled,
-        "features": ["compose", "face_swap", "image_gen", "pipeline"],
+        "face_engines": list_engines(),
+        "face_engine_active": resolve_engine_name(settings),
+        "features": [
+            "identity_transfer",
+            "photo_video_compose",
+            "image_gen",
+            "pipeline",
+        ],
+        "product_pillars": [
+            "High-fidelity photo & video generation studio",
+            "Photo + video compositing",
+            "Photoreal face identity transfer from still photo onto video",
+        ],
     }
 
 

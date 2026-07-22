@@ -9,3 +9,10 @@ Pillow>=10.0.0
 numpy>=1.26.0
 # OpenCV 5 removed CascadeClassifier/haarcascades from default wheels
 opencv-python-headless>=4.10.0,<5
+# Studio face identity (InsightFace + ONNX). First run downloads buffalo_l + inswapper.
+onnxruntime>=1.16.0,<1.20
+insightface==0.7.3
+# insightface deps commonly needed
+onnx>=1.14.0
+scikit-image>=0.21.0
+tqdm>=4.66.0

@@ -5,6 +5,8 @@
 - Single trusted operator on localhost
 - Malicious uploads still possible if token leaks
 - Goal: prevent accidental self-DoS, path escape, secret leak, shell injection
+- Model supply chain: only allowlisted HTTPS hosts for ONNX download
+- Deepfake misuse: product UX discourages non-consensual celebrity identity transfer
 
 ## Controls shipped
 
@@ -22,6 +24,9 @@
 | Concurrency | `MAX_CONCURRENT_JOBS` + queue backpressure |
 | Prompt filter | minimal blocked terms for image gen |
 | Cost bomb | `MAX_VIDEO_SECONDS` hard truncate |
+| Model download | Allowlist `huggingface.co` / `hf.co` only; write under `data/models` |
+| Model integrity | Optional SHA256 pin (`INSWAPPER_SHA256`) |
+| Inference only | ONNX via onnxruntime — never execute model as code |
 
 ## Before commercial_credits
 

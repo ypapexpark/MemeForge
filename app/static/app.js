@@ -183,7 +183,7 @@
     setToken(t);
     try {
       const h = await api("/api/health");
-      authStatus.textContent = `해제됨 · mode=${h.mode}`;
+      authStatus.textContent = `해제됨 · mode=${h.mode} · face=${h.face_engine_active || "?"}`;
       authStatus.className = "status ok";
       studio.hidden = false;
       authPanel.querySelector("h2").textContent = "Access Token (저장됨)";
@@ -191,6 +191,12 @@
       const ib = $("imgBadge");
       ib.textContent = h.image_gen_enabled ? "image gen ON" : "image gen placeholder";
       ib.className = "badge" + (h.image_gen_enabled ? " ok" : " muted");
+      const eb = $("engineBadge");
+      if (eb) {
+        const eng = h.face_engine_active || "unknown";
+        eb.textContent = `face · ${eng}`;
+        eb.className = "badge" + (eng === "insightface" ? " ok" : " muted");
+      }
       refreshJobs();
     } catch (e) {
       authStatus.textContent = e.message;
@@ -255,13 +261,14 @@
   }));
 
   $("runFaceSwap").addEventListener("click", () => withBusy($("runFaceSwap"), async () => {
-    if (!$("fsVideo").files[0] || !$("fsFace").files[0]) throw new Error("영상과 얼굴 사진이 필요합니다.");
+    if (!$("fsVideo").files[0] || !$("fsFace").files[0]) throw new Error("영상과 아이덴티티 사진이 필요합니다.");
     setProgress(0.02, "업로드 중…");
     const video_file = (await uploadFile($("fsVideo").files[0])).file;
     const face_file = (await uploadFile($("fsFace").files[0])).file;
+    const quality = ($("fsQuality") && $("fsQuality").value) || "studio";
     const job = await api("/api/jobs", {
       method: "POST",
-      json: { job_type: "face_swap", video_file, face_file },
+      json: { job_type: "face_swap", video_file, face_file, quality },
     });
     await pollJob(job.id);
   }));

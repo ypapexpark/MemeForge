@@ -20,18 +20,27 @@ async def lifespan(app: FastAPI):
     db.init_db()
     await jobs.start_worker_loop()
     # Surface token once for local personal use
+    from app.workers.face_engines import list_engines, resolve_engine_name
+
     print("=" * 60)
-    print("MemeForge · personal_free mode")
+    print(f"{settings.app_name} · high-fidelity studio · {settings.app_mode}")
     print(f"  URL:   http://{settings.host}:{settings.port}")
     print(f"  Token: {settings.app_access_token}")
     print("  Send header X-Access-Token or paste token in the UI.")
     print(f"  Image gen: {'ON' if settings.image_gen_enabled else 'OFF (placeholder)'}")
+    print(f"  Face engines: {', '.join(list_engines())} · active={resolve_engine_name(settings)}")
+    print(f"  Face quality: {settings.face_swap_quality}")
     print("=" * 60)
     yield
     await jobs.stop_worker_loop()
 
 
-app = FastAPI(title="MemeForge", version="0.2.0", lifespan=lifespan)
+app = FastAPI(
+    title="MemeForge",
+    description="High-fidelity photo/video studio · compose · identity transfer",
+    version="0.3.0",
+    lifespan=lifespan,
+)
 
 # Local-only CORS. Origins must match this app's bind port (default 8790).
 _settings_boot = get_settings()

@@ -44,7 +44,7 @@ def _placeholder(prompt: str, settings: Settings, progress: ProgressCb) -> Dict[
     img = Image.new("RGB", (1024, 1024), (18, 18, 28))
     draw = ImageDraw.Draw(img)
     draw.rectangle((40, 40, 984, 984), outline=(120, 90, 255), width=4)
-    title = "MemeForge · local placeholder"
+    title = "MemeForge · studio placeholder"
     draw.text((70, 80), title, fill=(220, 220, 255))
     # wrap prompt
     y = 160

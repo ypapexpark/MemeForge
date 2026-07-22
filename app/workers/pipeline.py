@@ -89,11 +89,15 @@ def run(request: Dict[str, Any], settings: Settings, progress: ProgressCb) -> Di
 
     # face swap first if requested and assets present
     if "face_swap" in intents and video_file and face_file:
-        progress(0.1, "Pipeline: face swap…")
+        progress(0.1, "Pipeline: identity transfer…")
         r = face_swap_worker.run(
-            {"video_file": video_file, "face_file": face_file},
+            {
+                "video_file": video_file,
+                "face_file": face_file,
+                "quality": request.get("quality") or settings.face_swap_quality or "studio",
+            },
             settings,
-            lambda p, m: progress(0.1 + 0.55 * p, f"face_swap · {m}"),
+            lambda p, m: progress(0.1 + 0.55 * p, f"identity · {m}"),
         )
         # move output into uploads-like reference via outputs name; compose resolves uploads only
         # So copy/link: workers resolve uploads; for chaining, re-point by copying into uploads
