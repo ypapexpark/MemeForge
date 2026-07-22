@@ -75,12 +75,15 @@ cd /Users/ghp/Projects/MemeForge
 토큰 자동 노출(`/api/local/bootstrap`)은 **이 맥의 127.0.0.1에서만**.  
 `0.0.0.0` 바인딩과 함께 쓰지 마세요.
 
-## 다른 사람에게 공유
+## 다른 사람에게 공유 (다른 지역 · 토큰 없음)
 
-로컬 전용 기본값입니다. 친구·동료 초대 방법:
+기본: **`REQUIRE_ACCESS_TOKEN=false`** → 링크만 열면 무료 사용.
 
-- 가이드: [`TEAM_SHARE_KO.md`](./TEAM_SHARE_KO.md)
-- 앱 안 안내: http://127.0.0.1:8790/help
+1. `./scripts/dev.sh --no-open`
+2. `cloudflared tunnel --url http://127.0.0.1:8790` (예시)
+3. 나온 `https://…` 링크만 공유 (토큰 불필요)
+
+가이드: [`TEAM_SHARE_KO.md`](./TEAM_SHARE_KO.md) · 앱 안: `/help`
 
 ## 법적 메모
 

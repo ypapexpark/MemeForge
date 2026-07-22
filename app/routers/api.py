@@ -61,20 +61,23 @@ async def health(settings: Settings = Depends(require_access)) -> Dict[str, Any]
 
 @router.get("/config/public")
 async def public_config(request: Request) -> Dict[str, Any]:
-    """Non-sensitive bootstrap info (token still required for real work)."""
+    """Non-sensitive bootstrap info for the web UI."""
     from app.workers.face_engines import list_engines, resolve_engine_name
     from app.security import client_is_loopback
 
     settings = get_settings()
+    open_free = settings.is_open_free
     return {
         "app": settings.app_name,
         "tagline": settings.app_tagline,
         "mode": settings.app_mode,
-        "needs_token": True,
+        "access_mode": "open_free" if open_free else "token",
+        "needs_token": not open_free,
+        "is_open_free": open_free,
         "local_bootstrap_available": bool(
             settings.local_bootstrap_enabled and client_is_loopback(request)
         ),
-        "platform_phase": "web_local_first",
+        "platform_phase": "open_free_web" if open_free else "web_local_first",
         "image_gen_enabled": settings.image_gen_enabled,
         "face_engines": list_engines(),
         "face_engine_active": resolve_engine_name(settings),
@@ -86,7 +89,7 @@ async def public_config(request: Request) -> Dict[str, Any]:
             "photo_video_compose",
             "image_gen",
             "pipeline",
-            "local_demo",
+            "demo_compose",
             "social_export",
         ],
         "product_pillars": [
@@ -117,18 +120,17 @@ async def local_bootstrap(request: Request) -> Dict[str, Any]:
     }
 
 
-@router.post("/local/demo/compose")
-async def local_demo_compose(
+@router.post("/demo/compose")
+@router.post("/local/demo/compose")  # alias (older UI)
+async def demo_compose(
     request: Request,
     settings: Settings = Depends(require_access),
 ) -> Dict[str, Any]:
     """
-    One-click local smoke: ensure fixtures exist, copy into uploads, enqueue compose.
-    Requires normal access token (auto-unlocked via bootstrap on Mac).
+    One-click sample compose for new users.
+    - open_free: anyone (rate-limited)
+    - token mode: any authenticated user
     """
-    # Extra guard: demo helpers stay local-only even if token leaked later.
-    require_loopback_local(request, settings)
-
     from app.local_fixtures import ensure_fixtures
 
     paths = ensure_fixtures(settings)
@@ -152,7 +154,7 @@ async def local_demo_compose(
             {
                 "video_file": video_file,
                 "image_file": image_file,
-                "subtitle": "MemeForge local demo",
+                "subtitle": "MemeForge demo",
                 "position": "top_right",
                 "overlay_scale": 0.28,
                 "quality": "instagram",

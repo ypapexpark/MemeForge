@@ -102,14 +102,24 @@ async def require_access(
     request: Request,
     x_access_token: Optional[str] = Header(default=None, alias="X-Access-Token"),
 ) -> Settings:
+    """
+    Auth gate:
+    - require_access_token=False (open free): IP rate limit only, no token.
+    - require_access_token=True: valid X-Access-Token required.
+    """
     settings = get_settings()
-    token = x_access_token or request.cookies.get("mf_token")
-    if not constant_time_token_match(token or "", settings.app_access_token):
+    client = request.client.host if request.client else "unknown"
+    token = x_access_token or request.cookies.get("mf_token") or ""
+
+    if settings.is_open_free:
+        rate_limiter.check(f"open:{client}", settings.rate_limit_per_minute)
+        return settings
+
+    if not constant_time_token_match(token, settings.app_access_token):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing access token.",
         )
-    client = request.client.host if request.client else "unknown"
     rate_limiter.check(f"{client}:{token[:8]}", settings.rate_limit_per_minute)
     return settings
 

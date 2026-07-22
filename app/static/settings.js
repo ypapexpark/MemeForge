@@ -64,9 +64,11 @@
     box.textContent = "불러오는 중…";
     try {
       const pub = await fetch("/api/config/public").then((r) => r.json());
+      const openFree = !!(pub.is_open_free || pub.needs_token === false);
       const lines = [
         `앱: ${pub.app || "MemeForge"}`,
         `모드: ${pub.mode || "?"}`,
+        `접속: ${openFree ? "무료 공개 (토큰 불필요)" : "토큰 필수"}`,
         `단계: ${pub.platform_phase || "?"}`,
         `로컬 자동잠금: ${pub.local_bootstrap_available ? "가능" : "불가"}`,
         `이미지 생성: ${pub.image_gen_enabled ? "ON" : "OFF (플레이스홀더)"}`,
@@ -80,24 +82,18 @@
       }
 
       const token = getToken();
-      if (token) {
-        const hRes = await fetch("/api/health", {
-          headers: { "X-Access-Token": token },
-        });
-        if (hRes.ok) {
-          const h = await hRes.json();
-          lines.push("---");
-          lines.push(`업로드 한도: ${h.max_upload_mb} MB`);
-          lines.push(`최대 영상 길이: ${h.max_video_seconds} 초`);
-          lines.push(`기본 품질(서버): ${h.face_swap_quality || "?"}`);
-          lines.push("인증: 정상");
-        } else {
-          lines.push("---");
-          lines.push("인증: 실패 (토큰을 확인하세요)");
-        }
+      const headers = token ? { "X-Access-Token": token } : {};
+      const hRes = await fetch("/api/health", { headers });
+      if (hRes.ok) {
+        const h = await hRes.json();
+        lines.push("---");
+        lines.push(`업로드 한도: ${h.max_upload_mb} MB`);
+        lines.push(`최대 영상 길이: ${h.max_video_seconds} 초`);
+        lines.push(`기본 플랫폼(서버): ${h.face_swap_quality || "?"}`);
+        lines.push(openFree ? "인증: 공개 무료" : "인증: 정상");
       } else {
         lines.push("---");
-        lines.push("인증: 토큰 없음 (상세 한도는 토큰 저장 후 확인)");
+        lines.push(openFree ? "서버 health 실패" : "인증: 실패 (토큰을 확인하세요)");
       }
 
       box.textContent = lines.join("\n");

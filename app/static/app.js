@@ -30,6 +30,7 @@
   async function api(path, options = {}) {
     const headers = new Headers(options.headers || {});
     const token = getToken();
+    // Open-free mode: no token needed. Token mode: send if stored.
     if (token) headers.set("X-Access-Token", token);
     if (options.json) {
       headers.set("Content-Type", "application/json");
@@ -230,14 +231,29 @@
     });
   }
 
-  function applyReady(h) {
+  function applyReady(h, accessMode) {
     $("studio").hidden = false;
     $("authPanel").hidden = true;
     const eng = h.face_engine_active || "ok";
-    $("statusPill").textContent = eng === "insightface" ? "준비됨 · 고품질" : "준비됨";
+    if (accessMode === "open_free") {
+      $("statusPill").textContent = eng === "insightface" ? "무료 공개 · 고품질" : "무료 공개";
+    } else {
+      $("statusPill").textContent = eng === "insightface" ? "준비됨 · 고품질" : "준비됨";
+    }
     $("statusPill").className = "pill ok";
     $("demoComposeBtn").disabled = false;
     refreshJobs();
+  }
+
+  async function openFreeEnter() {
+    // No token: hit health without Authorization
+    const h = await fetch("/api/health").then(async (r) => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.detail || r.statusText);
+      return data;
+    });
+    applyReady(h, "open_free");
+    return true;
   }
 
   async function unlockWithToken(t) {
@@ -250,7 +266,7 @@
     $("tokenInput").value = t;
     try {
       const h = await api("/api/health");
-      applyReady(h);
+      applyReady(h, "token");
       return true;
     } catch (e) {
       $("authPanel").hidden = false;
@@ -266,6 +282,9 @@
   async function tryLocalBootstrap() {
     try {
       const pub = await fetch("/api/config/public").then((r) => r.json());
+      if (pub.is_open_free || pub.access_mode === "open_free" || pub.needs_token === false) {
+        return openFreeEnter();
+      }
       if (!pub.local_bootstrap_available) {
         $("authPanel").hidden = false;
         $("authHelp").textContent = "토큰을 붙여넣고 시작하세요.";
@@ -591,15 +610,33 @@
   (async () => {
     clearResultMedia();
     setMode("identity");
+    let pub = null;
     try {
-      const pub = await fetch("/api/config/public").then((r) => r.json());
+      pub = await fetch("/api/config/public").then((r) => r.json());
       if (Array.isArray(pub.export_presets) && pub.export_presets.length) {
         platformPresets = pub.export_presets;
+      }
+      if (pub.platform_phase) {
+        // optional badge if present later
       }
     } catch {
       /* use fallback */
     }
     mountPlatformPickers();
+
+    // Free open service: no token, open studio immediately
+    if (pub && (pub.is_open_free || pub.needs_token === false)) {
+      try {
+        await openFreeEnter();
+        return;
+      } catch (e) {
+        $("authPanel").hidden = false;
+        $("authHelp").textContent = "서버 연결에 실패했습니다. 잠시 후 다시 시도하세요.";
+        $("authStatus").textContent = e.message || String(e);
+        $("authStatus").className = "msg bad";
+        return;
+      }
+    }
 
     const saved = getToken();
     if (saved) {

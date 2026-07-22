@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8790
 
+    # False = free open service (no token). True = private token gate.
+    require_access_token: bool = False
+
     max_upload_mb: int = 80
     max_video_seconds: int = 60
     max_concurrent_jobs: int = 1
@@ -34,8 +37,7 @@ class Settings(BaseSettings):
     # Default social export: instagram | tiktok | youtube_shorts | youtube
     face_swap_quality: str = "instagram"
 
-    # Local Mac web DX: allow loopback-only bootstrap (token auto-fill).
-    # Forced OFF if host is not loopback (see is_loopback_bind).
+    # Local Mac DX: loopback-only token auto-fill (only when require_access_token=true)
     allow_local_bootstrap: bool = True
 
     openai_api_key: str = ""
@@ -51,7 +53,18 @@ class Settings(BaseSettings):
 
     @property
     def local_bootstrap_enabled(self) -> bool:
-        return bool(self.allow_local_bootstrap and self.is_loopback_bind and self.app_mode == "personal_free")
+        # Only meaningful when tokens are required; open free mode never exposes tokens.
+        return bool(
+            self.require_access_token
+            and self.allow_local_bootstrap
+            and self.is_loopback_bind
+            and self.app_mode == "personal_free"
+        )
+
+    @property
+    def is_open_free(self) -> bool:
+        """Anyone can use the API without a token (rate-limited by IP)."""
+        return not self.require_access_token
 
     @property
     def root(self) -> Path:

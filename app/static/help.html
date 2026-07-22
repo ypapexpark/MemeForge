@@ -50,8 +50,8 @@
           <strong>브라우저</strong> — 보통 <code>http://127.0.0.1:8790</code> 이 자동으로 열립니다.
         </li>
         <li>
-          <strong>잠금 해제</strong> — 같은 Mac에서는 토큰이 자동으로 채워집니다.
-          안 되면 터미널에 나온 Token을 붙여넣으세요.
+          <strong>접속</strong> — 기본은 <strong>무료 공개</strong>라 토큰 없이 바로 스튜디오가 열립니다.
+          (비공개 토큰 모드로 바꾼 경우에만 토큰 입력)
         </li>
         <li>
           상단 <strong>샘플 체험</strong>으로 합성이 되는지 먼저 확인해도 됩니다.
@@ -191,19 +191,18 @@
     </section>
 
     <section class="card doc-section" id="share">
-      <h2>8. 다른 사람과 같이 쓰기</h2>
+      <h2>8. 다른 사람과 같이 쓰기 (다른 지역·다른 Wi‑Fi)</h2>
       <p class="lead">
-        기본 설치는 <strong>이 컴퓨터(로컬) 전용</strong>입니다. 다른 사람에게 열려면 운영자가
-        주소·토큰을 따로 준비해야 합니다.
+        기본은 <strong>무료 공개</strong>입니다. 사용자는 <strong>토큰 없이 링크만 열면</strong> 됩니다.
+        다른 도시/다른 네트워크에서는 운영자가 <strong>터널 URL</strong>(예: Cloudflare)을 만들어 공유합니다.
       </p>
       <ul class="doc-list">
-        <li><strong>같은 Mac:</strong> http://127.0.0.1:8790 — 자동 잠금 가능</li>
-        <li><strong>같은 Wi‑Fi:</strong> 운영자가 IP 주소 + 토큰을 알려줌 (부트스트랩 끄기 권장)</li>
-        <li><strong>인터넷:</strong> 터널 URL + 토큰을 <em>따로</em> 전달 (공개 채팅에 둘 다 올리지 않기)</li>
+        <li><strong>사용자:</strong> 받은 https 링크 열기 → 바로 사용 (로그인 없음)</li>
+        <li><strong>운영자:</strong> Mac에서 서버 실행 + 터널 → 링크만 공유</li>
+        <li>상세: 저장소 <code>TEAM_SHARE_KO.md</code></li>
       </ul>
       <p class="tip">
-        자세한 운영 가이드는 저장소의 <code>TEAM_SHARE_KO.md</code> 를 참고하세요.
-        사용자에게는 보통: <strong>링크 → 토큰 입력 → 사용 안내 → 샘플 체험</strong> 순서면 충분합니다.
+        사용자 순서: <strong>링크 열기 → 사용 안내 → 샘플 체험 → 내 영상 작업</strong>
       </p>
     </section>
 
@@ -219,8 +218,8 @@
             <td><code>./scripts/dev.sh</code> 실행 여부, 포트 8790</td>
           </tr>
           <tr>
-            <td>잠금 해제 실패</td>
-            <td>터미널 Token 다시 붙여넣기 · <a href="/settings">설정</a>에서 토큰 초기화</td>
+            <td>페이지는 열리는데 작업 실패</td>
+            <td>서버 재시작 · 업로드 용량/길이 한도 · 잠시 후 재시도 (요청 제한)</td>
           </tr>
           <tr>
             <td>얼굴을 못 찾음</td>

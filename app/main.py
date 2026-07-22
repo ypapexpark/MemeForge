@@ -23,16 +23,21 @@ async def lifespan(app: FastAPI):
     from app.workers.face_engines import list_engines, resolve_engine_name
 
     print("=" * 60)
-    print(f"{settings.app_name} · web-local-first · {settings.app_mode}")
+    print(f"{settings.app_name} · {settings.app_mode}")
     print(f"  URL:   http://{settings.host}:{settings.port}")
-    print(f"  Token: {settings.app_access_token}")
-    if settings.local_bootstrap_enabled:
-        print("  Local bootstrap: ON (browser can auto-unlock on loopback)")
+    if settings.is_open_free:
+        print("  Access: OPEN FREE (no token — anyone with the URL)")
+        print("  Tip: expose with a tunnel, e.g. cloudflared tunnel --url http://127.0.0.1:8790")
     else:
-        print("  Local bootstrap: OFF — paste token in UI")
+        print(f"  Access: TOKEN required")
+        print(f"  Token: {settings.app_access_token}")
+        if settings.local_bootstrap_enabled:
+            print("  Local bootstrap: ON (loopback auto-unlock)")
+        else:
+            print("  Local bootstrap: OFF — paste token in UI")
     print(f"  Image gen: {'ON' if settings.image_gen_enabled else 'OFF (placeholder)'}")
     print(f"  Face engines: {', '.join(list_engines())} · active={resolve_engine_name(settings)}")
-    print(f"  Face quality: {settings.face_swap_quality}")
+    print(f"  Default platform: {settings.face_swap_quality}")
     print("=" * 60)
     yield
     await jobs.stop_worker_loop()
@@ -41,23 +46,33 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="MemeForge",
     description="High-fidelity photo/video studio · compose · identity transfer",
-    version="0.3.1",
+    version="0.4.0",
     lifespan=lifespan,
 )
 
-# Local-only CORS. Origins must match this app's bind port (default 8790).
+# Same-origin (page + API via tunnel) needs no CORS. Allow localhost + * for open free.
 _settings_boot = get_settings()
 _local_origins = [
     f"http://127.0.0.1:{_settings_boot.port}",
     f"http://localhost:{_settings_boot.port}",
 ]
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=_local_origins,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
-)
+if _settings_boot.is_open_free:
+    # Tunnel / public free: browsers may hit various hosts; keep simple.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["*"],
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_local_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["*"],
+    )
 
 app.include_router(api_router)
 
